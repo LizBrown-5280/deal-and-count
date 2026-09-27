@@ -26,14 +26,14 @@ const currentStep = ref<'sessions' | 'setup' | 'scorepad'>('sessions')
 
 // Dynamically extract the game type straight from the active dashboard route path query
 const mode = computed<'swipe' | 'adaptive'>(() => {
-  return (route.query.mode as 'swipe' | 'adaptive') || 'swipe'
+  return route.query.mode === 'adaptive' ? 'adaptive' : 'swipe'
 })
 
 /**
  * Evaluates the hot data state in local storage immediately on screen boot
  */
 onMounted(() => {
-  sessionStore.loadPersistedSession()
+  sessionStore.loadPersistedSession(mode.value)
   currentStep.value = 'sessions'
   window.addEventListener('pagehide', handlePageHide)
 })
@@ -82,10 +82,7 @@ const handleQuitSession = () => {
 const handleDeleteAllSessions = () => {
   if (confirm('Are you absolutely sure you want to permanently delete all in-progress matches and historical records? This cannot be undone.')) {
     // 1. Wipe the hot active memory cache inside our main Pinia store
-    sessionStore.endCurrentSession()
-
-    // 2. Erase the long-term history logs array entirely from the local disk
-    localStorage.removeItem(`${mode.value}_game_history`)
+    sessionStore.deleteAllSessions(mode.value)
 
     // Gentle console verification tracking notice
     console.log('🗑️ ACE Database: Local disk arrays purged successfully.')

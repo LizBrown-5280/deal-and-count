@@ -1,12 +1,13 @@
 import { ref, computed, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { activeSessionStorageKey, getSessionStatus, type GameMode } from '@/types/gameSession'
 
 export type WinCondition = 'lowest_wins' | 'highest_wins'
 export type ReportingMode = 'individual_inputs' | 'shared_team_input'
 export type GroupingStyle = 'single_person_scoring' | 'alternating_seats' | 'block_seats'
 
 export interface ACEConfig {
-  mode: 'swipe' | 'adaptive'
+  mode: GameMode
   winCondition: WinCondition
   reportingMode: ReportingMode
   groupingStyle: GroupingStyle
@@ -47,6 +48,7 @@ export const useGameSessionStore = defineStore('gameSession', () => {
   const rounds = ref<RoundRow[]>([])
   const currentRoundIndex = ref<number>(1)
   const completedRounds = ref<number>(0)
+  const pendingPreviousSession = ref<{ mode: GameMode; id: string } | null>(null)
 
   // --- COMPUTED VALIDATORS ---
 
@@ -72,6 +74,8 @@ const getStorageKey = () => {
   return `${gameId}_game_history`
 }
 
+  const getActiveSessionKey = (mode = config.value.mode) => activeSessionStorageKey(mode)
+
   const syncSessionToHistory = () => {
     if (!startedAt.value || players.value.length === 0) return
 
@@ -91,7 +95,13 @@ const getStorageKey = () => {
       ),
       completedCleanly: isCompleted.value,
       isCompleted: isCompleted.value,
-      isActive: isActive.value
+      isActive: isActive.value,
+      status: getSessionStatus({
+        isActive: isActive.value,
+        isCompleted: isCompleted.value,
+        completedRounds: completedRounds.value,
+        startedAt: startedAt.value
+      })
     }
 
     localStorage.setItem(
@@ -103,11 +113,12 @@ const getStorageKey = () => {
   /**
    * Restores an active session from local storage memory on app initialization
    */
-  const loadPersistedSession = () => {
+  const loadPersistedSession = (mode: GameMode = config.value.mode) => {
     try {
-      const saved = localStorage.getItem('ace_active_session')
+      const saved = localStorage.getItem(getActiveSessionKey(mode))
       if (saved) {
         const parsed = JSON.parse(saved)
+        if (parsed.config?.mode !== mode) return
         isActive.value = parsed.isActive
         isCompleted.value = parsed.isCompleted || false
         config.value = parsed.config
@@ -161,7 +172,7 @@ const getStorageKey = () => {
    */
   const saveActiveSessionToScratchpad = () => {
     if (!isActive.value) return
-    localStorage.setItem('ace_active_session', JSON.stringify({
+    localStorage.setItem(getActiveSessionKey(), JSON.stringify({
       isActive: isActive.value,
       isCompleted: isCompleted.value,
       config: config.value,
@@ -177,40 +188,10 @@ const getStorageKey = () => {
    * Initializes a brand-new live match session with fixed time-tracking anchors
    */
   const initializeSession = (setupConfig: ACEConfig, enteredNames: string[], structuredGroups?: any[]) => {
-    // FORCE AUTO-ARCHIVE: If a valid session is running in memory, force archive it right now
-    if (players.value.length > 0 && startedAt.value && completedRounds.value > 0) {
-      const oldStorageKey = `${config.value.mode || 'ace-custom'}_game_history`
-      try {
-        const rawHistory = localStorage.getItem(oldStorageKey)
-        let historyList = rawHistory ? JSON.parse(rawHistory) : []
-        const oldTimestamp = startedAt.value.toString()
-
-        historyList = historyList.filter((game: any) => game.id !== oldTimestamp)
-
-        const oldCalculatedScores: Record<string, number> = {}
-        players.value.forEach(p => {
-          oldCalculatedScores[p.seatIndex.toString()] = individualTotals.value[p.seatIndex.toString()] || 0
-        })
-
-        const archivedSnapshot = {
-          id: oldTimestamp,
-          startedAt: startedAt.value,
-          config: { ...config.value },
-          players: [...players.value],
-          rounds: [...rounds.value],
-          currentRoundIndex: currentRoundIndex.value,
-          completedRounds: completedRounds.value,
-          finalScores: oldCalculatedScores,
-          completedCleanly: true, // Automatically completes Game A
-          isCompleted: true,
-          isActive: false
-        }
-
-        historyList.unshift(archivedSnapshot)
-        localStorage.setItem(oldStorageKey, JSON.stringify(historyList))
-        console.log('📦 Core Database: Previous active session auto-archived.')
-      } catch (err) {
-        console.error('Failed to auto-archive old match:', err)
+    if (!isActive.value && players.value.length > 0 && startedAt.value && completedRounds.value > 0) {
+      pendingPreviousSession.value = {
+        mode: config.value.mode,
+        id: startedAt.value.toString()
       }
     }
 
@@ -222,7 +203,7 @@ const getStorageKey = () => {
     isCompleted.value = false
     startedAt.value = Date.now()
 
-    const validNames = enteredNames.filter(name => name.trim() !== '')
+    const validNames = enteredNames.map(name => name.trim()).filter(Boolean)
     const totalPlayers = validNames.length
     let totalTeamsCount = 2
 
@@ -237,7 +218,7 @@ const getStorageKey = () => {
         assignedTeamId: idx + 1
       }))
     } else {
-      players.value = enteredNames.map((name, index) => {
+      players.value = validNames.map((name, index) => {
         const seatIndex = index + 1
         let assignedTeamId = 1
 
@@ -284,6 +265,29 @@ const getStorageKey = () => {
     }
   }
 
+  const completeCurrentRound = () => {
+    if (isCompleted.value || completedRounds.value >= config.value.totalRounds) return
+
+    completedRounds.value++
+    if (completedRounds.value >= config.value.totalRounds) {
+      isCompleted.value = true
+    } else {
+      currentRoundIndex.value = completedRounds.value + 1
+    }
+
+    if (pendingPreviousSession.value) {
+      const { mode, id } = pendingPreviousSession.value
+      const historyKey = `${mode}_game_history`
+      const historyList = JSON.parse(localStorage.getItem(historyKey) || '[]')
+      localStorage.setItem(historyKey, JSON.stringify(historyList.map((game: { id: string; status?: string }) =>
+        game.id === id ? { ...game, status: 'not_completed' } : game
+      )))
+      pendingPreviousSession.value = null
+    }
+
+    persistCurrentSession()
+  }
+
   const pauseCurrentSession = () => {
     if (completedRounds.value === 0) {
       discardCurrentSession()
@@ -300,14 +304,15 @@ const getStorageKey = () => {
   }
 
   const discardCurrentSession = () => {
-    localStorage.removeItem('ace_active_session')
-    players.value = []
-    rounds.value = []
-    startedAt.value = null
-    completedRounds.value = 0
-    currentRoundIndex.value = 1
-    isActive.value = false
-    isCompleted.value = false
+      localStorage.removeItem(getActiveSessionKey())
+      players.value = []
+      rounds.value = []
+      startedAt.value = null
+      completedRounds.value = 0
+      currentRoundIndex.value = 1
+      isActive.value = false
+      isCompleted.value = false
+      pendingPreviousSession.value = null
   }
 
   /**
@@ -351,7 +356,7 @@ const getStorageKey = () => {
       }
 
       // Explicitly clear memory and erase the temporary active scratchpad key
-      localStorage.removeItem('ace_active_session')
+      localStorage.removeItem(getActiveSessionKey())
       players.value = []
       rounds.value = []
       startedAt.value = null
@@ -362,6 +367,12 @@ const getStorageKey = () => {
     } catch (err) {
       console.error('Failed to log session data state safely:', err)
     }
+  }
+
+  const deleteAllSessions = (mode: GameMode = config.value.mode) => {
+    localStorage.removeItem(`${mode}_game_history`)
+    localStorage.removeItem(activeSessionStorageKey(mode))
+    if (config.value.mode === mode) discardCurrentSession()
   }
 
   // --- COMPUTED MATRIX CALCULATORS ---
@@ -450,10 +461,12 @@ const getStorageKey = () => {
     startedAt,
     initializeSession,
     updateCellScore,
+    completeCurrentRound,
     persistCurrentSession,
     pauseCurrentSession,
     discardCurrentSession,
     endCurrentSession,
+    deleteAllSessions,
     loadPersistedSession,
     loadSessionById,
     individualTotals,

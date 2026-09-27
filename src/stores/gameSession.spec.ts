@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useGameSessionStore, type ACEConfig } from './gameSession'
+import { getSessionStatus } from '@/types/gameSession'
 
 const swipeConfig: ACEConfig = {
   mode: 'swipe',
@@ -37,7 +38,7 @@ describe('game session lifecycle', () => {
 
     expect(store.isActive).toBe(true)
     expect(store.players).toHaveLength(2)
-    expect(localStorage.getItem('ace_active_session')).not.toBeNull()
+    expect(localStorage.getItem('ace_active_session_swipe')).not.toBeNull()
     expect(localStorage.getItem('swipe_game_history')).toBeNull()
   })
 
@@ -48,7 +49,7 @@ describe('game session lifecycle', () => {
 
     expect(store.isActive).toBe(false)
     expect(store.players).toHaveLength(0)
-    expect(localStorage.getItem('ace_active_session')).toBeNull()
+    expect(localStorage.getItem('ace_active_session_swipe')).toBeNull()
     expect(localStorage.getItem('swipe_game_history')).toBeNull()
   })
 
@@ -68,6 +69,7 @@ describe('game session lifecycle', () => {
   it('resumes a paused session and saves later score edits', () => {
     const store = startSession()
     completeFirstRound(store)
+    store.startedAt = Date.now() - 1000
     store.pauseCurrentSession()
 
     const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
@@ -83,5 +85,47 @@ describe('game session lifecycle', () => {
     expect(store.isActive).toBe(true)
     expect(updatedHistory[0].completedRounds).toBe(2)
     expect(updatedHistory[0].rounds[1].scores['1']).toBe(8)
+  })
+
+  it('marks a paused session as not completed after four hours without deleting it', () => {
+    const store = startSession()
+    completeFirstRound(store)
+    store.pauseCurrentSession()
+
+    const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
+    history[0].startedAt = Date.now() - (4 * 60 * 60 * 1000 + 1)
+    localStorage.setItem('swipe_game_history', JSON.stringify(history))
+
+    const reloadedHistory = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
+    expect(getSessionStatus(reloadedHistory[0])).toBe('not_completed')
+    expect(reloadedHistory).toHaveLength(1)
+  })
+
+  it('keeps a paused session paused when a replacement setup is abandoned', () => {
+    const store = startSession()
+    completeFirstRound(store)
+    store.startedAt = Date.now() - 1000
+    store.pauseCurrentSession()
+
+    store.initializeSession(swipeConfig, ['Taylor', 'Jordan'])
+    store.pauseCurrentSession()
+
+    const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
+    expect(history.find((game: { players: Array<{ playerName: string }> }) => game.players[0]?.playerName === 'Alex').status).toBe('paused')
+  })
+
+  it('marks the previous paused session not completed after the replacement completes round one', () => {
+    const store = startSession()
+    completeFirstRound(store)
+    store.startedAt = Date.now() - 1000
+    store.pauseCurrentSession()
+
+    store.initializeSession(swipeConfig, ['Taylor', 'Jordan'])
+    store.updateCellScore(1, '1', -10)
+    store.updateCellScore(1, '2', 4)
+    store.completeCurrentRound()
+
+    const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
+    expect(history.find((game: { players: Array<{ playerName: string }> }) => game.players[0]?.playerName === 'Alex').status).toBe('not_completed')
   })
 })

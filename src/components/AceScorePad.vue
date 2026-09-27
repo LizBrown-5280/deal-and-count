@@ -85,10 +85,12 @@ const validateCurrentRound = (): boolean => {
   // Gather all cell entries for the active column
   const activeScores = Object.values(activeRound.scores)
 
-  // Constraint A Check: Look for a clear matching winner index token (0 or -10)
-  const hasWinner = activeScores.some(score => score === 0 || score === -10)
-  if (!hasWinner) {
-    errors.push('A winner must be chosen')
+  // Swipe requires one of its preset winner markers; ACE remains score-rule agnostic.
+  if (config.value.mode === 'swipe') {
+    const hasWinner = activeScores.some(score => score === 0 || score === -10)
+    if (!hasWinner) {
+      errors.push('A winner must be chosen')
+    }
   }
 
   // Constraint B Check: Verify every single row has a typed number value
@@ -111,16 +113,11 @@ const advanceToNextRound = () => {
   // Clear stale error states on successful validation sweeps
   activeErrors.value = []
 
-  if (currentRoundIndex.value < config.value.totalRounds) {
-    sessionStore.completedRounds++
-    currentRoundIndex.value++
-  } else {
-    sessionStore.completedRounds++
-    sessionStore.isCompleted = true
+  const wasCompleted = sessionStore.isCompleted
+  sessionStore.completeCurrentRound()
+  if (!wasCompleted && sessionStore.isCompleted) {
     alert('Match completed! Check the final totals to declare the winner.')
   }
-
-  sessionStore.persistCurrentSession()
 }
 
 /**
@@ -228,7 +225,7 @@ const toggleQuickFillValue = () => {
                   :key="r.roundNumber"
                   :class="[
                     'p-3 text-center border-r border-slate-700/30 w-16 text-xs font-black select-none',
-                    currentRoundIndex === r.roundNumber ? 'bg-teal-950 text-teal-400 border-b-2 border-b-teal-400' : 'opacity-40'
+                    currentRoundIndex === r.roundNumber ? 'bg-teal-950 text-teal-400' : 'opacity-40'
                   ]"
                 >
                   R{{ r.roundNumber }}
@@ -245,7 +242,7 @@ const toggleQuickFillValue = () => {
               <tr v-for="row in rowsToRender" :key="row.key" class="border-b border-slate-700/40 h-14 bg-slate-800/40">
 
                                 <!-- Frozen Left Name/Team Value Cell Block -->
-                <td class="sticky left-0 z-10 p-3 flex items-center justify-between border-r border-slate-700/40 min-w-[192px]">
+                <td class="sticky left-0 z-10 p-3 border-r border-slate-700/40 w-48 min-w-[192px] max-w-[192px]">
 
                   <!-- Blue Left-Edge Vertical Marker Strip -->
                   <div
@@ -253,7 +250,7 @@ const toggleQuickFillValue = () => {
                     class="absolute left-0 top-1 bottom-1 w-1 bg-gradient-to-b from-blue-400 to-indigo-500 rounded-r shadow shadow-blue-500/50"
                   ></div>
 
-                  <div class="flex items-center space-x-2 min-w-0 pl-1">
+                  <div class="flex items-center justify-between space-x-2 min-w-0 pl-1">
                     <span class="font-black text-sm text-slate-100 truncate tracking-wide">
                       {{ row.displayName }}
                     </span>
@@ -356,21 +353,30 @@ th, td {
   box-sizing: border-box;
 }
 
+tbody tr {
+  height: 3.5rem;
+}
+
 /* Frozen Left Side Column: Anchors player identity cells on mobile swipes */
 td.sticky, th.sticky {
   background-color: #1e293b !important;
   position: sticky !important;
   left: 0 !important;
   z-index: 20;
+  display: table-cell !important;
+  vertical-align: middle;
 }
 
 /* Totals Position A: Frozen directly to the right margin edge of player names */
 .sticky-total-left {
   position: sticky !important;
-  left: 12rem !important; /* Width dimension matches our player th footprint */
+  left: calc(12rem - 1px) !important; /* Overlap the player-column border to avoid a scroll seam */
   z-index: 25 !important;
   background-color: #1e293b !important;
   box-shadow: 2px 0 5px rgba(0, 0, 0, 0.3);
+  width: 5rem !important;
+  min-width: 5rem !important;
+  max-width: 5rem !important;
 }
 
 /* Totals Position B: Frozen to the absolute far right edge of the table margin */

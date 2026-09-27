@@ -3,18 +3,19 @@ import { ref } from 'vue'
 import { computed } from 'vue'
 
 import { useGameSessionStore } from '@/stores/gameSession'
+import { gameModeLabel, getSessionStatus, sessionStatusLabel, type GameMode } from '@/types/gameSession'
 
 
 // FIX: Declare the required mode parameter prop so targetKey compiles accurately!
 const props = defineProps<{
-  mode: 'swipe' | 'adaptive'
+  mode: GameMode
 }>()
 
 interface ArchivedSession {
   id: string
   date: string
   gameMode: string
-  status: 'In Progress' | 'Completed'
+  status: string
   summary: string
 }
 
@@ -40,6 +41,21 @@ const storedSessions = computed(() => {
     const targetKey = `${props.mode}_game_history`
     const rawHistory = localStorage.getItem(targetKey)
     let historyList = rawHistory ? JSON.parse(rawHistory) : []
+
+    // Only the newest incomplete session can remain paused; older records stay reopenable as not completed.
+    let newestPausedId: string | null = null
+    historyList
+      .slice()
+      .sort((a: any, b: any) => (b.startedAt || 0) - (a.startedAt || 0))
+      .forEach((game: any) => {
+        const isPaused = !game.isActive && !game.isCompleted && game.status !== 'not_completed'
+        if (isPaused && newestPausedId === null) newestPausedId = game.id
+        else if (isPaused) game.status = 'not_completed'
+      })
+
+    if (rawHistory) {
+      localStorage.setItem(targetKey, JSON.stringify(historyList))
+    }
 
     // 2. SORT NEWEST FIRST: Order timeline logs descending by start time stamp
     historyList.sort((a: any, b: any) => (b.startedAt || 0) - (a.startedAt || 0))
@@ -80,8 +96,8 @@ const storedSessions = computed(() => {
       return {
         id: game.id,
         date: dateLabel,
-        gameMode: game.config?.mode === 'swipe' ? 'SWIPE' : 'ACE',
-        status: game.completedCleanly ? 'Completed' : 'In Progress',
+        gameMode: game.config?.mode ? gameModeLabel[game.config.mode as GameMode] : 'ACE',
+        status: sessionStatusLabel[game.status === 'not_completed' ? 'not_completed' : getSessionStatus(game)],
         summary: summaryText
       }
     })
@@ -144,7 +160,7 @@ const storedSessions = computed(() => {
             <span
               :class="[
                 'text-[10px] font-black tracking-wider uppercase',
-                session.status === 'In Progress' ? 'text-amber-400' : 'text-rose-500 font-extrabold'
+                session.status === 'In Progress' ? 'text-amber-400' : session.status === 'Paused' ? 'text-sky-400' : 'text-rose-500 font-extrabold'
               ]"
             >
               {{ session.status }}
