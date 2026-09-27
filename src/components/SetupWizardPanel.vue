@@ -60,10 +60,19 @@ const addGroupSlot = () => {
 const removeGroupSlot = (idx: number) => {
   if (groupEntries.value.length > 2) groupEntries.value.splice(idx, 1)
 }
-const addPlayerToGroup = (gIdx: number) => groupEntries.value[gIdx].players.push('')
+const addPlayerToGroup = (gIdx: number) => {
+  const targetGroup = groupEntries.value[gIdx]
+  // FIX: Guard against undefined lookups cleanly
+  if (targetGroup && targetGroup.players) {
+    targetGroup.players.push('')
+  }
+}
+
 const removePlayerFromGroup = (gIdx: number, pIdx: number) => {
-  if (groupEntries.value[gIdx].players.length > 1) {
-    groupEntries.value[gIdx].players.splice(pIdx, 1)
+  const targetGroup = groupEntries.value[gIdx]
+  // FIX: Guard both the group container and ensure we leave at least one player box
+  if (targetGroup && targetGroup.players && targetGroup.players.length > 1) {
+    targetGroup.players.splice(pIdx, 1)
   }
 }
 
