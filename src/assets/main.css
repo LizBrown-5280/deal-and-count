@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+@theme {
+	--color-card-dark: #1e293b;
+	--color-table-bg: #0f172a;
+	--color-accent-coral: #ff6b6b;
+	--color-accent-teal: #20b2aa;
+}

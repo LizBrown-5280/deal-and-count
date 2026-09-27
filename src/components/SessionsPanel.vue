@@ -1,0 +1,182 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { computed } from 'vue'
+
+import { useGameSessionStore } from '@/stores/gameSession'
+
+
+// FIX: Declare the required mode parameter prop so targetKey compiles accurately!
+const props = defineProps<{
+  mode: 'swipe' | 'adaptive'
+}>()
+
+interface ArchivedSession {
+  id: string
+  date: string
+  gameMode: string
+  status: 'In Progress' | 'Completed'
+  summary: string
+}
+
+// Emits to notify the parent view when actions are tapped
+const emit = defineEmits<{
+  (e: 'startNew'): void
+  (e: 'loadSession', id: string): void
+  (e: 'deleteAll'): void
+}>()
+
+const sessionStore = useGameSessionStore()
+
+/**
+ * Dynamic Local Database Sync Layer:
+ * Replaces old mock arrays with real data streams from your local storage disk.
+ */
+const storedSessions = computed(() => {
+  try {
+    // FIX: Dynamically generate the disk lookup file target using the active prop id key!
+    const targetKey = `${props.mode}_game_history`
+    const rawHistory = localStorage.getItem(targetKey)
+    let historyList = rawHistory ? JSON.parse(rawHistory) : []
+
+    // 2. SORT NEWEST FIRST: Order timeline logs descending by start time stamp
+    historyList.sort((a: any, b: any) => (b.startedAt || 0) - (a.startedAt || 0))
+
+    return historyList.map((game: any) => {
+      // 3. ADD TIME (HH:MM): Render clean human-readable date + time stamp anchors
+      let dateLabel = 'Recent Match'
+      if (game.startedAt) {
+        const gameDate = new Date(game.startedAt)
+        const dateStr = gameDate.toLocaleDateString('en-US', { year: '2-digit', month: '2-digit', day: '2-digit' })
+        const timeStr = gameDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+        dateLabel = `${dateStr} @ ${timeStr}`
+      }
+
+      const roundsPlayed = game.rounds?.filter((r: any) =>
+        Object.values(r.scores).some(val => val !== null && val !== undefined)
+      ).length || 0
+
+      const scoreEntries = Object.entries(game.finalScores || {}) as [string, number][]
+      let summaryText = `Played ${roundsPlayed} rounds`
+
+      if (scoreEntries.length > 0) {
+        const isLowestWins = sessionStore.config.winCondition === 'lowest_wins'
+        scoreEntries.sort((a, b) => isLowestWins ? a[1] - b[1] : b[1] - a[1])
+
+        const leaderEntry = scoreEntries[0]
+        if (leaderEntry) {
+          const topSeatIndex = leaderEntry[0]
+          const topScore = leaderEntry[1]
+          const topPlayer = game.players?.find((p: any) => p.seatIndex.toString() === topSeatIndex)
+
+          if (topPlayer) {
+            summaryText = `${topPlayer.playerName} ${game.completedCleanly ? 'won' : 'leading'} • ${topScore} pts`
+          }
+        }
+      }
+
+      return {
+        id: game.id,
+        date: dateLabel,
+        gameMode: game.config?.mode === 'swipe' ? 'SWIPE' : 'ACE',
+        status: game.completedCleanly ? 'Completed' : 'In Progress',
+        summary: summaryText
+      }
+    })
+  } catch (err) {
+    console.error('Failed to compile live session timeline views:', err)
+    return []
+  }
+})
+
+
+</script>
+
+<template>
+  <div class="w-full space-y-6 mt-6">
+    <!-- Main Sessions Box -->
+    <div class="bg-slate-800/90 border border-slate-700/60 rounded-2xl p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-sm font-black tracking-wider text-slate-300 uppercase">Game Sessions</h2>
+        <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Archived (90 days)</span>
+      </div>
+
+      <p class="text-slate-400 text-xs leading-relaxed mb-5">
+        Start a fresh scorepad, jump back into your active game, or review past card matches.
+      </p>
+
+      <!-- 1. Flashy New Session Button Action -->
+      <button
+        @click="emit('startNew')"
+        class="w-full bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-400 hover:to-indigo-500 text-white font-black text-sm py-3.5 px-4 rounded-xl shadow-lg active:scale-98 transition-all tracking-wider mb-6 flex items-center justify-center space-x-2 border border-blue-400/20"
+      >
+        <span>➕</span>
+        <span>START NEW SESSION</span>
+      </button>
+
+      <!-- Divider line -->
+      <div class="border-t border-slate-700/40 my-4"></div>
+
+      <!-- 2. Re-designed High-Contrast History Stack -->
+      <div class="space-y-3 max-h-[240px] overflow-y-auto pr-1">
+        <div
+          v-for="session in storedSessions"
+          :key="session.id"
+          @click="emit('loadSession', session.id)"
+          class="w-full bg-slate-900/50 border border-slate-700/40 rounded-xl p-3.5 flex items-center justify-between cursor-pointer hover:border-slate-500/60 active:scale-99 transition-all group"
+        >
+          <div class="flex-1 min-w-0 pr-3">
+            <div class="flex items-center space-x-2">
+              <span class="text-xs font-black text-slate-200">{{ session.date }}</span>
+              <span class="text-[9px] bg-slate-800 px-1.5 py-0.5 rounded font-bold text-slate-400 uppercase tracking-wider">
+                {{ session.gameMode }}
+              </span>
+            </div>
+            <p class="text-slate-400 text-xs mt-1 truncate font-medium">
+              {{ session.summary }}
+            </p>
+          </div>
+
+          <!-- Highlight statuses with Red Bold Caps for clear recognition -->
+          <div class="flex items-center space-x-2 flex-shrink-0">
+            <span
+              :class="[
+                'text-[10px] font-black tracking-wider uppercase',
+                session.status === 'In Progress' ? 'text-amber-400' : 'text-rose-500 font-extrabold'
+              ]"
+            >
+              {{ session.status }}
+            </span>
+            <span class="text-slate-600 group-hover:text-slate-400 text-xs transition-colors">➔</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Safe Destructive Action Row -->
+    <div class="text-center px-4">
+      <button
+        @click="emit('deleteAll')"
+        class="inline-flex flex-col items-center justify-center text-slate-500 hover:text-rose-400 transition-colors group active:scale-95"
+      >
+        <span class="text-xs font-black tracking-wider uppercase group-hover:text-rose-400">DELETE ALL STORED SESSIONS</span>
+        <span class="text-[10px] text-slate-600 font-bold mt-0.5 uppercase tracking-widest">
+          {{ storedSessions.length }} sessions currently on local disk
+        </span>
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+/* Custom slim track styles for mobile scrolling zones */
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 2px;
+}
+div {
+  -webkit-tap-highlight-color: transparent;
+}
+</style>

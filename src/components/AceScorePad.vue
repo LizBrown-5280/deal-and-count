@@ -1,0 +1,389 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useGameSessionStore } from '@/stores/gameSession'
+import { useSwipeSettingsStore } from '@/stores/swipeSettings'
+
+
+const emit = defineEmits<{
+  (e: 'quit'): void
+}>()
+
+
+const sessionStore = useGameSessionStore()
+const settingsStore = useSwipeSettingsStore()
+
+const { players, rounds, config, playerPlacements, individualTotals, teamTotals, starterTrackingByRound, currentRoundIndex } = storeToRefs(sessionStore)
+const { settings } = storeToRefs(settingsStore)
+
+/**
+ * Adapts your table rows dynamically based on the game's reporting configurations
+ */
+const rowsToRender = computed(() => {
+  if (config.value.reportingMode === 'individual_inputs') {
+    return players.value.map(p => ({
+      key: p.seatIndex.toString(),
+      displayName: p.playerName,
+      isGroupRow: false,
+      rank: playerPlacements.value[p.seatIndex.toString()] || '—',
+      totalScore: individualTotals.value[p.seatIndex.toString()] || 0,
+      seatIndex: p.seatIndex
+    }))
+  } else {
+    const teamsMap: Record<number, string[]> = {}
+    players.value.forEach(p => {
+      // 1. Explicitly initialize the object key property line if missing
+      if (!teamsMap[p.assignedTeamId]) {
+        teamsMap[p.assignedTeamId] = []
+      }
+
+      // 2. Extract to a guaranteed local reference constant variable to appease the compiler
+      const targetTeamArray = teamsMap[p.assignedTeamId]
+      if (targetTeamArray) {
+        targetTeamArray.push(p.playerName)
+      }
+    })
+
+    return Object.keys(teamsMap).map(teamIdStr => {
+      const teamId = parseInt(teamIdStr, 10)
+      const playerList = teamsMap[teamId] || [] // FIX: Fallback to safe array
+
+      return {
+        key: `team_${teamId}`,
+        displayName: `Team ${teamId}: ${playerList.join(' & ')}`,
+        isGroupRow: true,
+        rank: '—',
+        totalScore: teamTotals.value[teamId] || 0,
+        seatIndex: teamId
+      }
+    })
+  }
+})
+
+/**
+ * Handles clearing or typing standard point values into individual inputs
+ */
+const handleInputUpdate = (roundNum: number, targetKey: string, event: Event) => {
+  const target = event.target as HTMLInputElement
+  const val = target.value === '' ? null : parseInt(target.value, 10)
+  sessionStore.updateCellScore(roundNum, targetKey, val)
+}
+
+// Local reactive error state track array
+const activeErrors = ref<string[]>([])
+
+/**
+ * Validates the hot active column cells against your score pad constraints
+ */
+const validateCurrentRound = (): boolean => {
+  const errors: string[] = []
+  const currentRoundNum = currentRoundIndex.value
+  const activeRound = rounds.value.find(r => r.roundNumber === currentRoundNum)
+
+  if (!activeRound) return false
+
+  // Gather all cell entries for the active column
+  const activeScores = Object.values(activeRound.scores)
+
+  // Constraint A Check: Look for a clear matching winner index token (0 or -10)
+  const hasWinner = activeScores.some(score => score === 0 || score === -10)
+  if (!hasWinner) {
+    errors.push('A winner must be chosen')
+  }
+
+  // Constraint B Check: Verify every single row has a typed number value
+  const hasEmptyCells = activeScores.some(score => score === null || score === undefined)
+  if (hasEmptyCells) {
+    errors.push('All scores must be entered')
+  }
+
+  activeErrors.value = errors
+  return errors.length === 0
+}
+
+/**
+ * Increments the score column marker forward safely
+ */
+const advanceToNextRound = () => {
+  // Fire validations. If errors exist, block execution and exit early
+  if (!validateCurrentRound()) return
+
+  // Clear stale error states on successful validation sweeps
+  activeErrors.value = []
+
+  if (currentRoundIndex.value < config.value.totalRounds) {
+    currentRoundIndex.value++
+  } else {
+    alert('Match completed! Check the final totals to declare the winner.')
+  }
+}
+
+/**
+ * Winner Quick Fill Action: Enforces Rule #2 by clearing stale winner amounts
+ * from all other rows in this column before assigning the new hand winner.
+ */
+const triggerQuickFill = (targetKey: string) => {
+  const amount = config.value.quickFillAmount
+  const currentRoundNum = currentRoundIndex.value
+
+  // 1. Loop through all rows to find and remove any matching 0 or -10 points
+  rowsToRender.value.forEach(row => {
+    const currentScore = sessionStore.rounds.find(r => r.roundNumber === currentRoundNum)?.scores[row.key]
+
+    // Clear out any other player who currently has a quick-fill score token
+    if (row.key !== targetKey && (currentScore === 0 || currentScore === -10)) {
+      sessionStore.updateCellScore(currentRoundNum, row.key, null)
+    }
+  })
+
+  // 2. Drop the fresh quick-fill score into the selected winner's cell key
+  sessionStore.updateCellScore(currentRoundNum, targetKey, amount)
+}
+
+/**
+ * Dynamic Rules Toggle: Flips the quick fill preset value between -10 and 0,
+ * and automatically converts all existing quick-fill scores across the matrix.
+ */
+const toggleQuickFillValue = () => {
+  const oldAmount = config.value.quickFillAmount
+  const newAmount = oldAmount === -10 ? 0 : -10
+
+  // 1. Update the store's global configuration tracker parameter
+  config.value.quickFillAmount = newAmount
+
+  // 2. Scan the entire scoring matrix to convert any old matching winner tokens
+  sessionStore.rounds.forEach(round => {
+    Object.keys(round.scores).forEach(key => {
+      if (round.scores[key] === oldAmount) {
+        sessionStore.updateCellScore(round.roundNumber, key, newAmount)
+      }
+    })
+  })
+
+  console.log(`🔄 Matrix Rule Toggle: Converted all winner tokens from ${oldAmount} to ${newAmount} PTS.`)
+}
+
+</script>
+
+<template>
+  <div class="flex-1 flex flex-col justify-between select-none">
+
+    <!-- 👑 Winner Quick Fill Row (Only unfolds if active mode config allows it) -->
+    <section v-if="config.useQuickFill" class="w-full bg-slate-800/40 border-b border-slate-700/30 px-4 py-3">
+      <div class="max-w-xl mx-auto">
+         <div class="flex items-center space-x-3 mb-2">
+          <span class="text-[10px] font-black tracking-wider text-slate-400 uppercase">
+            Winner Quick Fill
+          </span>
+          <!-- Clickable Interactive Value Rule Toggle Badge -->
+          <button
+            type="button"
+            @click="toggleQuickFillValue"
+            class="text-[9px] font-black text-teal-400 uppercase tracking-widest bg-teal-950/60 hover:bg-teal-900 border border-teal-500/30 px-2 py-0.5 rounded transition-all active:scale-95 cursor-pointer flex items-center space-x-1"
+          >
+            <span>VALUE: {{ config.quickFillAmount }} PTS</span>
+            <span class="text-slate-500 font-normal">🔄</span>
+          </button>
+        </div>
+        <div class="flex gap-2 overflow-x-auto pb-1">
+
+          <button
+            v-for="row in rowsToRender"
+            :key="row.key"
+            @click="triggerQuickFill(row.key)"
+            class="flex-shrink-0 bg-slate-800 border border-slate-600/70 hover:border-teal-500 rounded-xl px-4 py-2 text-xs font-black text-slate-200 active:scale-95 transition-all shadow flex items-center space-x-1.5 cursor-pointer"
+          >
+            <span>👑</span>
+            <span class="truncate max-w-[120px]">{{ row.displayName }}</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dynamic Score Board Grid Wrapper -->
+    <main class="w-full max-w-4xl mx-auto p-4 flex flex-col justify-between flex-1">
+      <div class="w-full bg-slate-800/90 border border-slate-700/60 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+        <div class="overflow-x-auto w-full relative">
+          <table class="w-full text-left border-collapse table-fixed min-w-[600px]">
+            <thead>
+              <tr class="bg-slate-900/60 border-b border-slate-700/60 text-[10px] font-black tracking-widest text-slate-400 uppercase">
+                <!-- Frozen Left Name Header Column -->
+                <th class="sticky left-0 bg-slate-800 z-20 p-3 w-48 shadow-[2px_0_5px_rgba(0,0,0,0.3)]">
+                  {{ config.reportingMode === 'individual_inputs' ? 'PLAYER DETAILS' : 'TEAM GROUPS' }}
+                </th>
+
+                <!-- Totals Placement Route A: Placed right next to player identifiers -->
+                <th v-if="settings.totalColumnPlacement === 'rightOfPlayers'" class="sticky-total-left p-3 text-center w-20 font-black text-amber-400 border-r border-slate-700/40">
+                  TOTAL
+                </th>
+
+                <!-- Sequential Rounds Index Map Loop -->
+                <th
+                  v-for="r in rounds"
+                  :key="r.roundNumber"
+                  :class="[
+                    'p-3 text-center border-r border-slate-700/30 w-16 text-xs font-black select-none',
+                    currentRoundIndex === r.roundNumber ? 'bg-teal-950 text-teal-400 border-b-2 border-b-teal-400' : 'opacity-40'
+                  ]"
+                >
+                  R{{ r.roundNumber }}
+                </th>
+
+                <!-- Totals Placement Route B: Far Right Margin Edge -->
+                <th v-if="settings.totalColumnPlacement === 'end'" class="sticky-total-right p-3 text-center w-24 font-black text-amber-400">
+                  TOTAL
+                </th>
+              </tr>
+            </thead>
+
+            <tbody class="divide-y divide-slate-700/40">
+              <tr v-for="row in rowsToRender" :key="row.key" class="border-b border-slate-700/40 h-14 bg-slate-800/40">
+
+                                <!-- Frozen Left Name/Team Value Cell Block -->
+                <td class="sticky left-0 z-10 p-3 flex items-center justify-between border-r border-slate-700/40 min-w-[192px]">
+
+                  <!-- Blue Left-Edge Vertical Marker Strip -->
+                  <div
+                    v-if="starterTrackingByRound[currentRoundIndex] === row.seatIndex"
+                    class="absolute left-0 top-1 bottom-1 w-1 bg-gradient-to-b from-blue-400 to-indigo-500 rounded-r shadow shadow-blue-500/50"
+                  ></div>
+
+                  <div class="flex items-center space-x-2 min-w-0 pl-1">
+                    <span class="font-black text-sm text-slate-100 truncate tracking-wide">
+                      {{ row.displayName }}
+                    </span>
+                  </div>
+
+                  <!-- ⏱️ The Pulsing Round Starter Capsule Token -->
+                  <span
+                    v-if="starterTrackingByRound[currentRoundIndex] === row.seatIndex"
+                    class="text-[9px] font-black text-blue-400 uppercase tracking-widest bg-blue-950/40 px-1.5 py-0.5 rounded border border-blue-500/20 mr-1 animate-pulse flex-shrink-0"
+                  >
+                    START
+                  </span>
+                </td>
+
+                <!-- Totals Rendering Route A Inside Grid Layout -->
+                <td v-if="settings.totalColumnPlacement === 'rightOfPlayers'" class="sticky-total-left p-3 text-center font-black text-lg text-amber-400 border-r border-slate-700/40">
+                  {{ row.totalScore }}
+                </td>
+
+                <!-- Input Entry Cell Loop Fields -->
+                <td
+                  v-for="r in rounds"
+                  :key="r.roundNumber"
+                  :class="[
+                    'p-2 relative border-r border-slate-700/30 transition-colors',
+                    currentRoundIndex === r.roundNumber ? 'bg-teal-950/20 ring-1 ring-teal-500/30 ring-inset' : 'bg-slate-950/20 opacity-30'
+                  ]"
+                >
+                  <!-- FIX: Only lock out future rounds that haven't been reached yet -->
+                  <input
+                    type="number"
+                    pattern="[0-9]*"
+                    inputmode="numeric"
+                    :value="r.scores[row.key]"
+                    @input="handleInputUpdate(r.roundNumber, row.key, $event)"
+                    placeholder="—"
+                    :disabled="r.roundNumber > currentRoundIndex"
+                    :class="[
+                      'w-full bg-transparent text-center font-bold text-sm text-white focus:outline-none placeholder-slate-700 select-all',
+                      r.roundNumber > currentRoundIndex ? 'cursor-not-allowed text-slate-600' : ''
+                    ]"
+                  />
+
+                </td>
+
+                <!-- Totals Rendering Route B Inside Grid Layout -->
+                <td v-if="settings.totalColumnPlacement === 'end'" class="sticky-total-right p-3 text-center font-black text-lg text-amber-400">
+                  {{ row.totalScore }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+         <!-- Dynamic Error Validation Feedback Banner Panel -->
+        <div v-if="activeErrors.length > 0" class="bg-rose-950/40 border-t border-rose-500/20 px-4 py-3 space-y-1 animate-fade-in">
+          <div v-for="err in activeErrors" :key="err" class="flex items-center space-x-2 text-rose-400 text-xs font-black uppercase tracking-wide">
+            <span>⚠️</span>
+            <span>{{ err }}</span>
+          </div>
+        </div>
+
+        <!-- Footer Score Controls Toolbar -->
+        <div class="bg-slate-900/80 px-4 py-4 border-t border-slate-700/50 flex items-center justify-between gap-4">
+          <p class="text-xs text-slate-400 font-medium">
+            Active: <span class="text-white font-bold">Round {{ currentRoundIndex }}</span> of {{ config.totalRounds }}
+          </p>
+
+          <button
+            @click="advanceToNextRound"
+            type="button"
+            class="bg-gradient-to-r from-teal-500 to-emerald-600 text-white font-black text-xs py-3 px-6 rounded-xl shadow-lg active:scale-95 transition-all uppercase tracking-wider cursor-pointer"
+          >
+            Next Round ➔
+          </button>
+        </div>
+      </div>
+
+      <!-- Emergency soft quit link back to manager -->
+      <div class="mt-6 text-center">
+        <button
+          @click="emit('quit')"
+          class="text-xs font-black tracking-widest text-slate-500 hover:text-rose-400 transition-colors uppercase cursor-pointer"
+        >
+          🛑 Quit Game
+        </button>
+      </div>
+    </main>
+
+  </div>
+</template>
+
+<style scoped>
+/* Force native box-sizing layers to prevent subpixel layout shift bleeding */
+table {
+  border-collapse: collapse !important;
+  border-spacing: 0 !important;
+}
+th, td {
+  box-sizing: border-box;
+}
+
+/* Frozen Left Side Column: Anchors player identity cells on mobile swipes */
+td.sticky, th.sticky {
+  background-color: #1e293b !important;
+  position: sticky !important;
+  left: 0 !important;
+  z-index: 20;
+}
+
+/* Totals Position A: Frozen directly to the right margin edge of player names */
+.sticky-total-left {
+  position: sticky !important;
+  left: 12rem !important; /* Width dimension matches our player th footprint */
+  z-index: 25 !important;
+  background-color: #1e293b !important;
+  box-shadow: 2px 0 5px rgba(0, 0, 0, 0.3);
+}
+
+/* Totals Position B: Frozen to the absolute far right edge of the table margin */
+.sticky-total-right {
+  position: sticky !important;
+  right: 0 !important;
+  z-index: 20 !important;
+  background-color: #1e293b !important;
+  box-shadow: -2px 0 5px rgba(0, 0, 0, 0.3);
+}
+
+/* Clean standard phone hardware up and down spin buttons from blocking inputs */
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type=number] {
+  -moz-appearance: textfield;
+}
+</style>
