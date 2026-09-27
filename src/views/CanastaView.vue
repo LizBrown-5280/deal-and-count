@@ -3,7 +3,6 @@ import { ref, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useCanastaSettingsStore } from '@/stores/canastaSettings'
 import GameHeader from '@/components/GameHeader.vue'
-import SessionsPanel from '@/components/SessionsPanel.vue'
 import GameSettingsModal from '@/components/GameSettingsModal.vue'
 
 // Initialize the isolated Canasta Pinia store instance
@@ -34,7 +33,6 @@ onMounted(() => {
       <div class="w-full bg-slate-800/40 border border-slate-700/40 rounded-2xl p-6 shadow-xl min-h-[300px] flex items-center justify-center">
         <h3 class="text-sm font-bold text-slate-400 uppercase tracking-widest">Active Canasta Scorepad Area</h3>
       </div>
-      <SessionsPanel />
     </main>
 
     <!-- Two-way v-model synchronizes your store settings directly into the modal forms -->

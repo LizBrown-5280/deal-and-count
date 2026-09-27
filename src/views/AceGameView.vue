@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, ref, onMounted} from 'vue'
+import { computed, h, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useGameSessionStore } from '@/stores/gameSession'
 
@@ -35,6 +35,18 @@ const mode = computed<'swipe' | 'adaptive'>(() => {
 onMounted(() => {
   sessionStore.loadPersistedSession()
   currentStep.value = 'sessions'
+  window.addEventListener('pagehide', handlePageHide)
+})
+
+const handlePageHide = () => {
+  if (currentStep.value === 'scorepad') {
+    sessionStore.pauseCurrentSession()
+  }
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pagehide', handlePageHide)
+  handlePageHide()
 })
 
 /**
@@ -42,7 +54,7 @@ onMounted(() => {
  */
 const handleResumeSession = (sessionId: string) => {
   // FIX: Call the load action directly off the sessionStore object instance wrapper
-  sessionStore.loadSessionById(sessionId)
+  sessionStore.loadSessionById(sessionId, mode.value)
 
   // Pivot the step view state panel straight back to the live active grid table matrix!
   currentStep.value = 'scorepad'
@@ -55,8 +67,13 @@ const handleResumeSession = (sessionId: string) => {
  * This action safely triggers our archive-or-trash filter before wiping state clear
  */
 const handleStartNewSession = () => {
-  sessionStore.endCurrentSession() // Fires our Rule #3 point validation checks
+  sessionStore.pauseCurrentSession()
   currentStep.value = 'setup'
+}
+
+const handleQuitSession = () => {
+  sessionStore.pauseCurrentSession()
+  currentStep.value = 'sessions'
 }
 
 /**
@@ -68,7 +85,7 @@ const handleDeleteAllSessions = () => {
     sessionStore.endCurrentSession()
 
     // 2. Erase the long-term history logs array entirely from the local disk
-    localStorage.removeItem('ace_game_history')
+    localStorage.removeItem(`${mode.value}_game_history`)
 
     // Gentle console verification tracking notice
     console.log('🗑️ ACE Database: Local disk arrays purged successfully.')
@@ -128,7 +145,7 @@ const handleExitToMainMenu = () => {
     <!-- STEP 3: Hot Live High-Contrast Point Scoring Grid Ledger -->
     <div v-if="currentStep === 'scorepad'" class="flex-1 flex flex-col w-full">
       <AceScorePad
-        @quit="currentStep = 'sessions'"
+        @quit="handleQuitSession"
       />
     </div>
 

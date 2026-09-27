@@ -33,6 +33,9 @@ const sessionStore = useGameSessionStore()
  */
 const storedSessions = computed(() => {
   try {
+    // Local storage is not reactive; these store fields invalidate the panel after lifecycle changes.
+    void sessionStore.completedRounds
+    void sessionStore.isActive
     // FIX: Dynamically generate the disk lookup file target using the active prop id key!
     const targetKey = `${props.mode}_game_history`
     const rawHistory = localStorage.getItem(targetKey)
@@ -59,7 +62,7 @@ const storedSessions = computed(() => {
       let summaryText = `Played ${roundsPlayed} rounds`
 
       if (scoreEntries.length > 0) {
-        const isLowestWins = sessionStore.config.winCondition === 'lowest_wins'
+        const isLowestWins = game.config?.winCondition === 'lowest_wins'
         scoreEntries.sort((a, b) => isLowestWins ? a[1] - b[1] : b[1] - a[1])
 
         const leaderEntry = scoreEntries[0]

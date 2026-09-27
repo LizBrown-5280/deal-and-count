@@ -112,10 +112,15 @@ const advanceToNextRound = () => {
   activeErrors.value = []
 
   if (currentRoundIndex.value < config.value.totalRounds) {
+    sessionStore.completedRounds++
     currentRoundIndex.value++
   } else {
+    sessionStore.completedRounds++
+    sessionStore.isCompleted = true
     alert('Match completed! Check the final totals to declare the winner.')
   }
+
+  sessionStore.persistCurrentSession()
 }
 
 /**

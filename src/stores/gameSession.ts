@@ -46,6 +46,7 @@ export const useGameSessionStore = defineStore('gameSession', () => {
   const players = ref<PlayerSeat[]>([])
   const rounds = ref<RoundRow[]>([])
   const currentRoundIndex = ref<number>(1)
+  const completedRounds = ref<number>(0)
 
   // --- COMPUTED VALIDATORS ---
 
@@ -71,6 +72,34 @@ const getStorageKey = () => {
   return `${gameId}_game_history`
 }
 
+  const syncSessionToHistory = () => {
+    if (!startedAt.value || players.value.length === 0) return
+
+    const sessionId = startedAt.value.toString()
+    const rawHistory = localStorage.getItem(getStorageKey())
+    const historyList = rawHistory ? JSON.parse(rawHistory) : []
+    const snapshot = {
+      id: sessionId,
+      startedAt: startedAt.value,
+      config: { ...config.value },
+      players: [...players.value],
+      rounds: [...rounds.value],
+      currentRoundIndex: currentRoundIndex.value,
+      completedRounds: completedRounds.value,
+      finalScores: Object.fromEntries(
+        players.value.map(player => [player.seatIndex.toString(), individualTotals.value[player.seatIndex.toString()] || 0])
+      ),
+      completedCleanly: isCompleted.value,
+      isCompleted: isCompleted.value,
+      isActive: isActive.value
+    }
+
+    localStorage.setItem(
+      getStorageKey(),
+      JSON.stringify([snapshot, ...historyList.filter((game: { id: string }) => game.id !== sessionId)])
+    )
+  }
+
   /**
    * Restores an active session from local storage memory on app initialization
    */
@@ -85,6 +114,7 @@ const getStorageKey = () => {
         players.value = parsed.players
         rounds.value = parsed.rounds
         currentRoundIndex.value = parsed.currentRoundIndex || 1
+        completedRounds.value = parsed.completedRounds || Math.max(0, currentRoundIndex.value - 1)
         startedAt.value = parsed.startedAt || null
         console.log('⚡ ACE Store: Interrupted game data safely reloaded.')
       }
@@ -97,9 +127,9 @@ const getStorageKey = () => {
    * Database Retrieval Engine: Pulls a specific match profile key straight
    * from local storage arrays to seamlessly reconstruct a live scoring board.
    */
-  const loadSessionById = (targetId: string) => {
+  const loadSessionById = (targetId: string, mode: ACEConfig['mode'] = config.value.mode) => {
     try {
-      const rawHistory = localStorage.getItem(getStorageKey())
+      const rawHistory = localStorage.getItem(`${mode}_game_history`)
       const historyList = rawHistory ? JSON.parse(rawHistory) : []
 
       // Find the specific historical object match inside our saved timeline index logs array
@@ -111,9 +141,12 @@ const getStorageKey = () => {
         players.value = matchedGame.players || []
         rounds.value = matchedGame.rounds || []
         currentRoundIndex.value = matchedGame.currentRoundIndex || 1
-        isActive.value = matchedGame.isActive ?? true
+        completedRounds.value = matchedGame.completedRounds || Math.max(0, currentRoundIndex.value - 1)
+        isActive.value = true
         isCompleted.value = matchedGame.isCompleted ?? false
         startedAt.value = matchedGame.startedAt || Date.now()
+
+        saveActiveSessionToScratchpad()
 
         console.log(`💾 Pinia Database: Successfully recovered session timeline ID: ${targetId}`)
       }
@@ -122,52 +155,69 @@ const getStorageKey = () => {
     }
   }
 
+  /**
+   * Universal Local Disk Persistence Writer:
+   * Saves the current active state to a safe temporary scratchpad slot.
+   */
+  const saveActiveSessionToScratchpad = () => {
+    if (!isActive.value) return
+    localStorage.setItem('ace_active_session', JSON.stringify({
+      isActive: isActive.value,
+      isCompleted: isCompleted.value,
+      config: config.value,
+      players: players.value,
+      rounds: rounds.value,
+      currentRoundIndex: currentRoundIndex.value,
+      completedRounds: completedRounds.value,
+      startedAt: startedAt.value
+    }))
+  }
 
   /**
    * Initializes a brand-new live match session with fixed time-tracking anchors
    */
   const initializeSession = (setupConfig: ACEConfig, enteredNames: string[], structuredGroups?: any[]) => {
-    // FIX FOR PROBLEM 2: If a game is already in progress, archive it cleanly FIRST before overwriting state!
-    if (isActive.value && players.value.length > 0) {
-      const currentStorageKey = `${config.value.mode || 'ace-custom'}_game_history`
+    // FORCE AUTO-ARCHIVE: If a valid session is running in memory, force archive it right now
+    if (players.value.length > 0 && startedAt.value && completedRounds.value > 0) {
+      const oldStorageKey = `${config.value.mode || 'ace-custom'}_game_history`
       try {
-        const rawHistory = localStorage.getItem(currentStorageKey)
+        const rawHistory = localStorage.getItem(oldStorageKey)
         let historyList = rawHistory ? JSON.parse(rawHistory) : []
-        const gameTimestamp = startedAt.value ? startedAt.value.toString() : Date.now().toString()
+        const oldTimestamp = startedAt.value.toString()
 
-        // Remove old copies of this game from list history logs
-        historyList = historyList.filter((game: any) => game.id !== gameTimestamp)
+        historyList = historyList.filter((game: any) => game.id !== oldTimestamp)
 
-        const finalCalculatedScores: Record<string, number> = {}
+        const oldCalculatedScores: Record<string, number> = {}
         players.value.forEach(p => {
-          finalCalculatedScores[p.seatIndex.toString()] = individualTotals.value[p.seatIndex.toString()] || 0
+          oldCalculatedScores[p.seatIndex.toString()] = individualTotals.value[p.seatIndex.toString()] || 0
         })
 
-        // Seal Game A as Completed cleanly
-        const forcedArchiveSnapshot = {
-          id: gameTimestamp,
-          startedAt: startedAt.value || Date.now(),
+        const archivedSnapshot = {
+          id: oldTimestamp,
+          startedAt: startedAt.value,
           config: { ...config.value },
           players: [...players.value],
           rounds: [...rounds.value],
           currentRoundIndex: currentRoundIndex.value,
-          finalScores: finalCalculatedScores,
-          completedCleanly: true, // Mark old game as archived/completed!
+          completedRounds: completedRounds.value,
+          finalScores: oldCalculatedScores,
+          completedCleanly: true, // Automatically completes Game A
           isCompleted: true,
           isActive: false
         }
 
-        historyList.unshift(forcedArchiveSnapshot)
-        localStorage.setItem(currentStorageKey, JSON.stringify(historyList))
-        console.log('📦 Core Database: Previous active session automatically archived successfully.')
+        historyList.unshift(archivedSnapshot)
+        localStorage.setItem(oldStorageKey, JSON.stringify(historyList))
+        console.log('📦 Core Database: Previous active session auto-archived.')
       } catch (err) {
-        console.error('Failed to auto-archive previous session:', err)
+        console.error('Failed to auto-archive old match:', err)
       }
     }
 
-    // Now proceed with initializing Game B safely
+    // Now cleanly initialize Game B
     config.value = { ...setupConfig }
     currentRoundIndex.value = 1
+    completedRounds.value = 0
     isActive.value = true
     isCompleted.value = false
     startedAt.value = Date.now()
@@ -210,39 +260,71 @@ const getStorageKey = () => {
 
     rounds.value = Array.from({ length: config.value.totalRounds }, (_, i) => {
       const initialScores: Record<string, number | null> = {}
-
       if (setupConfig.reportingMode === 'individual_inputs') {
         players.value.forEach(p => { initialScores[p.seatIndex.toString()] = null })
       } else {
         for (let t = 1; t <= totalTeamsCount; t++) { initialScores[`team_${t}`] = null }
       }
-
       return { roundNumber: i + 1, scores: initialScores }
     })
+
+    // Explicitly write the scratchpad backup for Game B immediately
+    saveActiveSessionToScratchpad()
   }
 
-
+  /**
+   * Tracks individual input cell score changes explicitly
+   */
   const updateCellScore = (roundNum: number, targetKey: string, score: number | null) => {
     const targetRound = rounds.value.find(r => r.roundNumber === roundNum)
     if (targetRound) {
       targetRound.scores[targetKey] = score
+      // Explicitly write updates to scratchpad immediately on input changes
+      saveActiveSessionToScratchpad()
+      syncSessionToHistory()
     }
   }
 
+  const pauseCurrentSession = () => {
+    if (completedRounds.value === 0) {
+      discardCurrentSession()
+      return
+    }
+
+    isActive.value = false
+    syncSessionToHistory()
+  }
+
+  const persistCurrentSession = () => {
+    saveActiveSessionToScratchpad()
+    syncSessionToHistory()
+  }
+
+  const discardCurrentSession = () => {
+    localStorage.removeItem('ace_active_session')
+    players.value = []
+    rounds.value = []
+    startedAt.value = null
+    completedRounds.value = 0
+    currentRoundIndex.value = 1
+    isActive.value = false
+    isCompleted.value = false
+  }
+
   /**
-   * Safe Session Closer: Auto-saves any active game progress to the
-   * long-term timeline database before clearing out hot memory state variables.
+   * Safe Session Closer: Logs active metrics to historical logs,
+   * then clears out active hot state memory blocks cleanly.
    */
   const endCurrentSession = () => {
     try {
       const currentStorageKey = getStorageKey()
       const gameTimestamp = startedAt.value ? startedAt.value.toString() : Date.now().toString()
 
-      if (players.value.length > 0) {
+      if (players.value.length > 0 && (completedRounds.value > 0 || isCompleted.value)) {
         const rawHistory = localStorage.getItem(currentStorageKey)
         let historyList = rawHistory ? JSON.parse(rawHistory) : []
 
-        // FIX FOR PROBLEM 1: Filter out by original guarded timestamp string key cleanly
+        // Remove any stale copies of this unique timestamp
         historyList = historyList.filter((game: any) => game.id !== gameTimestamp)
 
         const finalCalculatedScores: Record<string, number> = {}
@@ -257,47 +339,31 @@ const getStorageKey = () => {
           players: [...players.value],
           rounds: [...rounds.value],
           currentRoundIndex: currentRoundIndex.value,
+          completedRounds: completedRounds.value,
           finalScores: finalCalculatedScores,
           completedCleanly: isCompleted.value,
           isCompleted: isCompleted.value,
-          isActive: false // Close it out so it registers in dashboard lists
+          isActive: false
         }
 
-        // Add to history loop list stack
         historyList.unshift(sessionSnapshot)
         localStorage.setItem(currentStorageKey, JSON.stringify(historyList))
-        console.log('💾 Auto-Save Database: Active scorepad state logged securely.')
+        console.log('💾 Database: Active scorepad match logged successfully.')
       }
 
-      // Safe clean sweep resets AFTER local disk array writing is completed
+      // Explicitly clear memory and erase the temporary active scratchpad key
       localStorage.removeItem('ace_active_session')
       players.value = []
       rounds.value = []
       startedAt.value = null
+      completedRounds.value = 0
+      currentRoundIndex.value = 1
       isActive.value = false
+      isCompleted.value = false
     } catch (err) {
-      console.error('Failed to execute automatic scoring state persistence routines:', err)
+      console.error('Failed to log session data state safely:', err)
     }
   }
-
-  // --- AUTOMATED MONITOR REACTIVE WATCHER ---
-  watch(
-    [isActive, isCompleted, config, players, rounds, currentRoundIndex, startedAt],
-    () => {
-      if (isActive.value) {
-        localStorage.setItem('ace_active_session', JSON.stringify({
-          isActive: isActive.value,
-          isCompleted: isCompleted.value,
-          config: config.value,
-          players: players.value,
-          rounds: rounds.value,
-          currentRoundIndex: currentRoundIndex.value,
-          startedAt: startedAt.value
-        }))
-      }
-    },
-    { deep: true }
-  )
 
   // --- COMPUTED MATRIX CALCULATORS ---
   const individualTotals = computed<Record<string, number>>(() => {
@@ -381,9 +447,13 @@ const getStorageKey = () => {
     players,
     rounds,
     currentRoundIndex,
+    completedRounds,
     startedAt,
     initializeSession,
     updateCellScore,
+    persistCurrentSession,
+    pauseCurrentSession,
+    discardCurrentSession,
     endCurrentSession,
     loadPersistedSession,
     loadSessionById,
