@@ -281,7 +281,6 @@ const getStorageKey = () => {
       targetRound.scores[targetKey] = score
       // Explicitly write updates to scratchpad immediately on input changes
       saveActiveSessionToScratchpad()
-      syncSessionToHistory()
     }
   }
 
