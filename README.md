@@ -1,6 +1,6 @@
 # Deal &amp; Count
 
-A mobile-first scorepad for card games. Set up players and teams, enter scores round by round, and keep a running history of past games — all stored on your device and usable offline.
+A mobile-first collection of game scoring pads. Choose a pad, create scoring pages for individual games, enter scores round by round, and keep a running history — all stored on your device and usable offline.
 
 Scoring is handled by **ACE**, a configurable scorepad engine. Individual games are defined as presets over ACE rather than as separate implementations — **Swipe** is ACE with a specific set of presets applied.
 
@@ -44,7 +44,7 @@ npm run dev
 
 A game moves through three panels inside `src/views/AceGameView.vue`:
 
-1. **Sessions** — resume an active game or open a past one
+1. **Scoring Pages** — resume an active page or open a past one
 2. **Setup** — name players, group them into teams (single, alternating, or block), set round count and win condition
 3. **Scorepad** — enter each round's scores and watch live totals and rankings
 

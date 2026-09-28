@@ -115,12 +115,12 @@ const storedSessions = computed(() => {
     <!-- Main Sessions Box -->
     <div class="bg-slate-800/90 border border-slate-700/60 rounded-2xl p-5 shadow-xl">
       <div class="flex items-center justify-between mb-4">
-        <h2 class="text-sm font-black tracking-wider text-slate-300 uppercase">Game Sessions</h2>
+        <h2 class="text-sm font-black tracking-wider text-slate-300 uppercase">Scoring Pages</h2>
         <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Archived (90 days)</span>
       </div>
 
       <p class="text-slate-400 text-xs leading-relaxed mb-5">
-        Start a fresh scorepad, jump back into your active game, or review past card matches.
+        Start a new scoring page, resume your active page, or review past card matches.
       </p>
 
       <!-- 1. Flashy New Session Button Action -->
@@ -129,7 +129,7 @@ const storedSessions = computed(() => {
         class="w-full bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-400 hover:to-indigo-500 text-white font-black text-sm py-3.5 px-4 rounded-xl shadow-lg active:scale-98 transition-all tracking-wider mb-6 flex items-center justify-center space-x-2 border border-blue-400/20"
       >
         <span>➕</span>
-        <span>START NEW SESSION</span>
+        <span>START NEW SCORING PAGE</span>
       </button>
 
       <!-- Divider line -->
@@ -177,9 +177,9 @@ const storedSessions = computed(() => {
         @click="emit('deleteAll')"
         class="inline-flex flex-col items-center justify-center text-slate-500 hover:text-rose-400 transition-colors group active:scale-95"
       >
-        <span class="text-xs font-black tracking-wider uppercase group-hover:text-rose-400">DELETE ALL STORED SESSIONS</span>
+        <span class="text-xs font-black tracking-wider uppercase group-hover:text-rose-400">DELETE ALL STORED PAGES</span>
         <span class="text-[10px] text-slate-600 font-bold mt-0.5 uppercase tracking-widest">
-          {{ storedSessions.length }} sessions currently on local disk
+          {{ storedSessions.length }} pages currently on local disk
         </span>
       </button>
     </div>

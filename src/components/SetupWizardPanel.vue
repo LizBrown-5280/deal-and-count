@@ -119,8 +119,27 @@ const isFormValid = computed(() => {
   return flatPlayers.value.filter(name => name.trim() !== '').length >= 2
 })
 
+const validationMessage = ref('')
+
+const selectScoringType = (type: 'individual' | 'group') => {
+  if (props.mode === 'swipe') {
+    validationMessage.value = 'Swipe uses individual scoring.'
+    return
+  }
+
+  validationMessage.value = ''
+  scoringType.value = type
+}
+
 const handleSubmit = () => {
-  if (!isFormValid.value) return
+  if (!isFormValid.value) {
+    validationMessage.value = useNestedGroupInputs.value
+      ? 'Add at least two groups with players.'
+      : 'Add at least two players.'
+    return
+  }
+
+  validationMessage.value = ''
 
   let finalNames: string[] = []
   let style: GroupingStyle = 'single_person_scoring'
@@ -176,16 +195,16 @@ const handleSubmit = () => {
         <div class="grid grid-cols-2 gap-2">
           <button
             type="button"
-            :disabled="props.mode === 'swipe'"
-            @click="scoringType = 'individual'"
+            :aria-disabled="props.mode === 'swipe'"
+            @click="selectScoringType('individual')"
             :class="['py-2 rounded-xl text-xs font-bold border transition-colors', scoringType === 'individual' ? 'bg-purple-600 border-purple-400 text-white font-black' : 'bg-slate-900 border-slate-700 text-slate-500']"
           >
             INDIVIDUAL SCORING {{ props.mode === 'swipe' ? '🔒' : '' }}
           </button>
           <button
             type="button"
-            :disabled="props.mode === 'swipe'"
-            @click="scoringType = 'group'"
+            :aria-disabled="props.mode === 'swipe'"
+            @click="selectScoringType('group')"
             :class="['py-2 rounded-xl text-xs font-bold border transition-colors', scoringType === 'group' ? 'bg-purple-600 border-purple-400 text-white font-black' : 'bg-slate-900 border-slate-700 text-slate-500']"
           >
             GROUP SCORING
@@ -286,11 +305,13 @@ const handleSubmit = () => {
       <div class="pt-2 flex flex-col gap-2">
         <button
           type="submit"
-          :disabled="!isFormValid"
-          :class="['w-full font-black text-xs py-4 rounded-xl shadow-lg transition-all tracking-wider uppercase border', isFormValid ? 'bg-gradient-to-r from-blue-500 to-indigo-600 border-blue-400/20 text-white cursor-pointer active:scale-98 shadow-blue-950/40' : 'bg-slate-800 border-slate-700 text-slate-500 cursor-not-allowed opacity-40']"
+          :class="['w-full font-black text-xs py-4 rounded-xl shadow-lg transition-all tracking-wider uppercase border', isFormValid ? 'bg-gradient-to-r from-blue-500 to-indigo-600 border-blue-400/20 text-white cursor-pointer active:scale-98 shadow-blue-950/40' : 'bg-slate-800 border-slate-700 text-slate-500 cursor-pointer']"
         >
           START SCORING ➔
         </button>
+        <p v-if="validationMessage" class="text-xs font-bold text-rose-400" role="alert">
+          {{ validationMessage }}
+        </p>
         <button type="button" @click="emit('cancel')" class="w-full text-xs font-bold text-slate-500 hover:text-slate-400 transition-colors uppercase tracking-wider py-2">Cancel</button>
       </div>
 

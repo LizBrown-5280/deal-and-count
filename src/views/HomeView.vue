@@ -24,7 +24,7 @@ const activeGames = ref<CardGame[]>([
   {
     id: 'canasta',
     title: 'CANASTA',
-    subtitle: 'SCORING TOOL',
+    subtitle: 'GAME SCORING PAD',
     description: 'Master the melds. Track teams, raw scores, and round-by-round point milestones dynamically.',
     imageSrc: canastaImage,
     borderGlowClass: 'hover:border-blue-400/40 focus-within:ring-2 focus-within:ring-blue-500/30',
@@ -34,7 +34,7 @@ const activeGames = ref<CardGame[]>([
   {
     id: 'swipe',
     title: 'SWIPE',
-    subtitle: 'INDIVIDUAL SCORING',
+    subtitle: 'GAME SCORING PAD',
     description: 'Every point counts. Track independent player rounds, chip allocations, and individual match tallies.',
     imageSrc: swipeImage,
     borderGlowClass: 'hover:border-teal-400/40 focus-within:ring-2 focus-within:ring-teal-500/30',
@@ -45,7 +45,7 @@ const activeGames = ref<CardGame[]>([
   {
     id: 'ace-custom',
     title: 'ACE ENGINE', // Updated to Adaptive Card Engine
-    subtitle: 'DYNAMIC TEAMS & PRESETS',
+    subtitle: 'GAME SCORING PAD',
     description: 'Configure custom card configurations. Set teams, alternating circular seating arrangements, and win rules.',
     imageSrc: dealAndCountLogo,
     borderGlowClass: 'hover:border-purple-400/40 focus-within:ring-2 focus-within:ring-purple-500/30',
@@ -115,7 +115,7 @@ const navigateToGame = (game: CardGame) => {
 
         <!-- Lower Action Anchor Bar -->
         <div class="mt-6 pt-3 border-t border-slate-700/50 flex items-center justify-between text-xs font-bold text-slate-400 group-hover:text-slate-200 transition-colors">
-          <span class="tracking-wider group-hover:text-blue-400 transition-colors">LAUNCH CONFIGURATION</span>
+          <span class="tracking-wider group-hover:text-blue-400 transition-colors">OPEN SCORING PAD</span>
           <div :class="['w-6 h-6 rounded-full bg-gradient-to-br flex items-center justify-center text-white text-xs font-bold transform transition-transform group-hover:translate-x-1 shadow', game.cardTheme]">
             ➔
           </div>
