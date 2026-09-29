@@ -1,12 +1,18 @@
 <script setup lang="ts">
+import { useFavoriteScorePadsStore } from '@/stores/favoriteScorePads'
+import type { FavoriteScorePadId } from '@/stores/favoriteScorePads'
+
 defineProps<{
   title: string
   subtitle: string
+  padId: FavoriteScorePadId
 }>()
 
 defineEmits<{
   (e: 'toggleSettings'): void
 }>()
+
+const favoriteStore = useFavoriteScorePadsStore()
 </script>
 
 <template>
@@ -19,7 +25,19 @@ defineEmits<{
 
       <!-- Dynamic High-Contrast Title Cluster -->
       <div class="text-center flex-1 mx-4">
-        <h1 class="text-xl font-black tracking-wide text-white uppercase">{{ title }}</h1>
+        <div class="flex items-center justify-center gap-2">
+          <h1 class="text-xl font-black tracking-wide text-white uppercase">{{ title }}</h1>
+          <button
+            type="button"
+            class="w-8 h-8 flex items-center justify-center text-2xl leading-none text-rose-300 hover:text-rose-200 active:scale-95 transition-all"
+            :aria-label="favoriteStore.isFavorite(padId) ? `Remove ${title} from favorite score pads` : `Add ${title} to favorite score pads`"
+            :aria-pressed="favoriteStore.isFavorite(padId)"
+            :title="favoriteStore.isFavorite(padId) ? 'Remove from favorite score pads' : 'Add to favorite score pads'"
+            @click="favoriteStore.toggleFavorite(padId)"
+          >
+            <span aria-hidden="true">{{ favoriteStore.isFavorite(padId) ? '♥' : '♡' }}</span>
+          </button>
+        </div>
         <p class="text-[10px] font-black tracking-widest text-blue-400 uppercase mt-0.5">{{ subtitle }}</p>
       </div>
 

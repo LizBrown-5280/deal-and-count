@@ -115,6 +115,7 @@ const handleExitToMainMenu = () => {
     <GameHeader
       :title="mode === 'swipe' ? 'Swipe Scoring' : 'ACE Scoring'"
       subtitle="EVERY POINT COUNTS"
+      :pad-id="mode === 'swipe' ? 'swipe' : 'ace-custom'"
       @toggleSettings="isSettingsModalOpen = true"
     />
 

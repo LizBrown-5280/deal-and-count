@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useFavoriteScorePadsStore } from '@/stores/favoriteScorePads'
+import type { FavoriteScorePadId } from '@/stores/favoriteScorePads'
 import canastaImage from '@/assets/images/canasta.png'
 import dealAndCountLogo from '@/assets/images/dandc.jpeg'
 import swipeImage from '@/assets/images/swipe.png'
 
 interface CardGame {
-  id: string
+  id: FavoriteScorePadId
   tagline: string
   title: string
   subtitle?: string
@@ -20,6 +22,7 @@ interface CardGame {
 }
 
 const router = useRouter()
+const favoriteStore = useFavoriteScorePadsStore()
 
 const activeGames = ref<CardGame[]>([
   {
@@ -108,9 +111,22 @@ const navigateToGame = (game: CardGame) => {
             </p>
           </div>
 
-          <!-- Image Asset Slots -->
-          <div class="flex-shrink-0 w-14 h-14 rounded-xl bg-slate-700/50 border border-slate-600/40 p-1 flex items-center justify-center overflow-hidden shadow-inner">
-            <img :src="game.imageSrc" :alt="game.title" class="w-full h-full object-cover rounded-lg" />
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <button
+              type="button"
+              class="w-9 h-9 flex items-center justify-center rounded-lg text-2xl leading-none text-rose-300 hover:text-rose-200 hover:bg-slate-700/60 active:scale-95 transition-all"
+              :aria-label="favoriteStore.isFavorite(game.id) ? `Remove ${game.title} from favorite score pads` : `Add ${game.title} to favorite score pads`"
+              :aria-pressed="favoriteStore.isFavorite(game.id)"
+              :title="favoriteStore.isFavorite(game.id) ? 'Remove from favorite score pads' : 'Add to favorite score pads'"
+              @click.stop="favoriteStore.toggleFavorite(game.id)"
+            >
+              <span aria-hidden="true">{{ favoriteStore.isFavorite(game.id) ? '♥' : '♡' }}</span>
+            </button>
+
+            <!-- Image Asset Slots -->
+            <div class="w-14 h-14 rounded-xl bg-slate-700/50 border border-slate-600/40 p-1 flex items-center justify-center overflow-hidden shadow-inner">
+              <img :src="game.imageSrc" :alt="game.title" class="w-full h-full object-cover rounded-lg" />
+            </div>
           </div>
         </div>
 

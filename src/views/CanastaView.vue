@@ -26,6 +26,7 @@ onMounted(() => {
     <GameHeader
       title="Canasta"
       subtitle="MASTER THE MELDS"
+      pad-id="canasta"
       @toggleSettings="isSettingsOpen = true"
     />
 
