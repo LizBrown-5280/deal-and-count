@@ -25,7 +25,7 @@ export default defineConfig({
         theme_color: '#0f172a', // Sets the status bar color (e.g., deep slate blue)
         background_color: '#0f172a', // Splash screen background color
         display: 'standalone', // Hides the browser address bar to make it feel like a native app
-        orientation: 'portrait-primary', // Locks orientation for clean card table tracking
+        orientation: 'any', // Let the device choose portrait or landscape orientation
         icons: [
           {
             src: 'web-app-manifest-192x192.png',

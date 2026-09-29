@@ -171,7 +171,7 @@ const toggleQuickFillValue = () => {
   <div class="flex-1 flex flex-col justify-between select-none">
 
     <!-- 👑 Winner Quick Fill Row (Only unfolds if active mode config allows it) -->
-    <section v-if="config.useQuickFill" class="w-full bg-slate-800/40 border-b border-slate-700/30 px-4 py-3">
+    <section v-if="config.useQuickFill" class="score-quickfill w-full bg-slate-800/40 border-b border-slate-700/30 px-4 py-3">
       <div class="max-w-xl mx-auto">
          <div class="flex items-center space-x-3 mb-2">
           <span class="text-[10px] font-black tracking-wider text-slate-400 uppercase">
@@ -203,14 +203,14 @@ const toggleQuickFillValue = () => {
     </section>
 
     <!-- Dynamic Score Board Grid Wrapper -->
-    <main class="w-full max-w-4xl mx-auto p-4 flex flex-col justify-between flex-1">
+    <main class="score-board-main w-full max-w-4xl mx-auto p-4 flex flex-col justify-between flex-1">
       <div class="w-full bg-slate-800/90 border border-slate-700/60 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
         <div class="overflow-x-auto w-full relative">
-          <table class="w-full text-left border-collapse table-fixed min-w-[600px]">
+          <table class="score-table w-full text-left border-collapse table-fixed min-w-[600px]">
             <thead>
               <tr class="bg-slate-900/60 border-b border-slate-700/60 text-[10px] font-black tracking-widest text-slate-400 uppercase">
                 <!-- Frozen Left Name Header Column -->
-                <th class="sticky left-0 bg-slate-800 z-20 p-3 w-48 shadow-[2px_0_5px_rgba(0,0,0,0.3)]">
+                <th class="score-player-column sticky left-0 bg-slate-800 z-20 p-3 w-48 shadow-[2px_0_5px_rgba(0,0,0,0.3)]">
                   {{ config.reportingMode === 'individual_inputs' ? 'PLAYER DETAILS' : 'TEAM GROUPS' }}
                 </th>
 
@@ -224,7 +224,7 @@ const toggleQuickFillValue = () => {
                   v-for="r in rounds"
                   :key="r.roundNumber"
                   :class="[
-                    'p-3 text-center border-r border-slate-700/30 w-16 text-xs font-black select-none',
+                    'score-round-column p-3 text-center border-r border-slate-700/30 w-16 text-xs font-black select-none',
                     currentRoundIndex === r.roundNumber ? 'bg-teal-950 text-teal-400' : 'opacity-40'
                   ]"
                 >
@@ -242,7 +242,7 @@ const toggleQuickFillValue = () => {
               <tr v-for="row in rowsToRender" :key="row.key" class="border-b border-slate-700/40 h-14 bg-slate-800/40">
 
                                 <!-- Frozen Left Name/Team Value Cell Block -->
-                <td class="sticky left-0 z-10 p-3 border-r border-slate-700/40 w-48 min-w-[192px] max-w-[192px]">
+                <td class="score-player-column sticky left-0 z-10 p-3 border-r border-slate-700/40 w-48 min-w-[192px] max-w-[192px]">
 
                   <!-- Blue Left-Edge Vertical Marker Strip -->
                   <div
@@ -275,7 +275,7 @@ const toggleQuickFillValue = () => {
                   v-for="r in rounds"
                   :key="r.roundNumber"
                   :class="[
-                    'p-2 relative border-r border-slate-700/30 transition-colors',
+                    'score-round-column p-2 relative border-r border-slate-700/30 transition-colors',
                     currentRoundIndex === r.roundNumber ? 'bg-teal-950/20 ring-1 ring-teal-500/30 ring-inset' : 'bg-slate-950/20 opacity-30'
                   ]"
                 >
@@ -396,5 +396,63 @@ input::-webkit-inner-spin-button {
 }
 input[type=number] {
   -moz-appearance: textfield;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .score-quickfill {
+    padding: 0.35rem 0.75rem;
+  }
+
+  .score-quickfill > div > div:first-child {
+    margin-bottom: 0.25rem;
+  }
+
+  .score-quickfill button {
+    padding: 0.35rem 0.6rem;
+  }
+
+  .score-board-main {
+    padding: 0.5rem;
+  }
+
+  .score-table {
+    min-width: 0;
+  }
+
+  .score-player-column {
+    width: 8rem !important;
+    min-width: 8rem !important;
+    max-width: 8rem !important;
+  }
+
+  .score-round-column {
+    width: 2.75rem !important;
+    min-width: 2.75rem !important;
+    max-width: 2.75rem !important;
+    padding: 0.25rem !important;
+  }
+
+  tbody tr {
+    height: 2.6rem;
+  }
+
+  .sticky-total-left {
+    left: calc(8rem - 1px) !important;
+    width: 3.5rem !important;
+    min-width: 3.5rem !important;
+    max-width: 3.5rem !important;
+    padding: 0.25rem !important;
+  }
+
+  .sticky-total-right {
+    width: 3.75rem !important;
+    min-width: 3.75rem !important;
+    max-width: 3.75rem !important;
+    padding: 0.25rem !important;
+  }
+
+  .score-table input[type='number'] {
+    font-size: 0.75rem;
+  }
 }
 </style>
