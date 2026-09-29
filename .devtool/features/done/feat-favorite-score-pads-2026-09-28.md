@@ -1,15 +1,15 @@
 ---
 id: "feat-favorite-score-pads-2026-09-28"
-status: "backlog"
+status: "done"
 priority: "medium"
 assignee: null
 epic: null
 dueDate: null
 created: "2026-09-28T16:45:24.859Z"
-modified: "2026-09-28T16:45:24.859Z"
-completedAt: null
+modified: "2026-09-29T01:32:00.000Z"
+completedAt: "2026-09-29T01:32:00.000Z"
 labels: []
-order: "a6"
+order: "a1"
 ---
 # Feat: Favorite Score Pads
 
