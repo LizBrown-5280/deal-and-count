@@ -7,8 +7,9 @@ import swipeImage from '@/assets/images/swipe.png'
 
 interface CardGame {
   id: string
+  tagline: string
   title: string
-  subtitle: string
+  subtitle?: string
   description: string
   imageSrc: string
   borderGlowClass: string
@@ -23,9 +24,10 @@ const router = useRouter()
 const activeGames = ref<CardGame[]>([
   {
     id: 'canasta',
+    tagline: 'Melds made simple',
     title: 'CANASTA',
-    subtitle: 'GAME SCORING PAD',
-    description: 'Master the melds. Track teams, raw scores, and round-by-round point milestones dynamically.',
+    subtitle: 'Hand, Knee, and Foot',
+    description: 'Canasta can be a mathematical handful to tally on scratch paper. Flip open this digital pad to track complex melds, base values, and bonuses seamlessly, and let this sheet solve all your scorekeeper woes.',
     imageSrc: canastaImage,
     borderGlowClass: 'hover:border-blue-400/40 focus-within:ring-2 focus-within:ring-blue-500/30',
     cardTheme: 'from-blue-500 to-indigo-600 shadow-blue-950/40',
@@ -33,9 +35,9 @@ const activeGames = ref<CardGame[]>([
   },
   {
     id: 'swipe',
+    tagline: 'Every Point Counts',
     title: 'SWIPE',
-    subtitle: 'GAME SCORING PAD',
-    description: 'Every point counts. Track independent player rounds, chip allocations, and individual match tallies.',
+    description: 'The perfect companion for your next game. Easily track each player’s round scores, view total tallies instantly, and see who is currently in the lead.',
     imageSrc: swipeImage,
     borderGlowClass: 'hover:border-teal-400/40 focus-within:ring-2 focus-within:ring-teal-500/30',
     cardTheme: 'from-teal-500 to-emerald-600 shadow-teal-950/40',
@@ -44,9 +46,9 @@ const activeGames = ref<CardGame[]>([
   },
   {
     id: 'ace-custom',
-    title: 'ACE ENGINE', // Updated to Adaptive Card Engine
-    subtitle: 'GAME SCORING PAD',
-    description: 'Configure custom card configurations. Set teams, alternating circular seating arrangements, and win rules.',
+    tagline: 'Your table. Your rules',
+    title: 'ACE',
+    description: 'Unleash the ultimate sandbox score pad. Whether you are splitting into team block seats, alternating around a circle, or counting every hand down to zero, ACE adapts on the fly to fit whatever game night throws your way.',
     imageSrc: dealAndCountLogo,
     borderGlowClass: 'hover:border-purple-400/40 focus-within:ring-2 focus-within:ring-purple-500/30',
     cardTheme: 'from-purple-500 to-fuchsia-600 shadow-purple-950/40',
@@ -96,14 +98,13 @@ const navigateToGame = (game: CardGame) => {
         ]"
       >
         <!-- Card Upper Content -->
-        <div class="flex justify-between items-start space-x-4">
-          <div class="flex-1">
-            <span class="text-[10px] font-black tracking-widest text-slate-400 uppercase">{{ game.subtitle }}</span>
+        <div class="flex items-start justify-between space-x-4">
+          <div class="flex-1 min-w-0">
             <h2 class="text-2xl font-black tracking-wide text-slate-50 mt-0.5 group-hover:text-blue-400 transition-colors">
               {{ game.title }}
             </h2>
-            <p class="text-slate-400 text-sm mt-2 leading-relaxed">
-              {{ game.description }}
+            <p class="tagline text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mt-1 whitespace-nowrap">
+              {{ game.tagline }}
             </p>
           </div>
 
@@ -113,9 +114,16 @@ const navigateToGame = (game: CardGame) => {
           </div>
         </div>
 
+        <div class="description text-slate-400 text-sm mt-4 leading-relaxed">
+          <h3 v-if="game.subtitle" class="subtitles text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+            {{ game.subtitle }}
+          </h3>
+          <p>{{ game.description }}</p>
+        </div>
+
         <!-- Lower Action Anchor Bar -->
         <div class="mt-6 pt-3 border-t border-slate-700/50 flex items-center justify-between text-xs font-bold text-slate-400 group-hover:text-slate-200 transition-colors">
-          <span class="tracking-wider group-hover:text-blue-400 transition-colors">OPEN SCORING PAD</span>
+          <span class="tracking-wider group-hover:text-blue-400 transition-colors">FLIP OPEN SCORE PAD</span>
           <div :class="['w-6 h-6 rounded-full bg-gradient-to-br flex items-center justify-center text-white text-xs font-bold transform transition-transform group-hover:translate-x-1 shadow', game.cardTheme]">
             ➔
           </div>

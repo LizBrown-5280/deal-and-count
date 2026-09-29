@@ -12,9 +12,9 @@ defineEmits<{
 <template>
   <header class="w-full bg-slate-800/60 border-b border-slate-700/50 px-4 py-4 backdrop-blur-md sticky top-0 z-30">
     <div class="max-w-4xl mx-auto flex items-center justify-between">
-      <!-- Back to Dashboard Navigation -->
+      <!-- Back to scoring pads -->
       <router-link to="/" class="text-slate-400 hover:text-slate-200 text-sm font-bold flex items-center space-x-1 select-none">
-        <span>➔</span> <span class="rotate-180 inline-block">➔</span> <span>DASHBOARD</span>
+        <span>🏠 Pads</span>
       </router-link>
 
       <!-- Dynamic High-Contrast Title Cluster -->

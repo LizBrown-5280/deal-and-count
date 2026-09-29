@@ -128,4 +128,17 @@ describe('game session lifecycle', () => {
     const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
     expect(history.find((game: { players: Array<{ playerName: string }> }) => game.players[0]?.playerName === 'Alex').status).toBe('not_completed')
   })
+
+  it('assigns alternating seats across the configured ACE group count', () => {
+    const store = useGameSessionStore()
+    store.initializeSession({
+      ...swipeConfig,
+      mode: 'adaptive',
+      groupingStyle: 'alternating_seats',
+      totalGroups: 3
+    }, ['Alex', 'Sam', 'Lee', 'Jo', 'Max', 'Kim'])
+
+    expect(store.players.map(player => player.assignedTeamId)).toEqual([1, 2, 3, 1, 2, 3])
+    expect(store.teamTotals).toEqual({ 1: 0, 2: 0, 3: 0 })
+  })
 })

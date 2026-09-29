@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 
 export type WinCondition = 'lowest_wins' | 'highest_wins'
 export type ReportingMode = 'individual_inputs' | 'shared_team_input'
@@ -11,6 +11,8 @@ export interface ACEConfig {
   reportingMode: ReportingMode
   groupingStyle: GroupingStyle
   totalRounds: number
+  totalGroups?: number
+  maxPlayers?: number | null
   useQuickFill: boolean
   quickFillAmount: number
 }
@@ -21,9 +23,42 @@ interface GroupEntry {
   players: string[]
 }
 
+type PresetLockedSetting = 'scoringFramework' | 'pointCapture' | 'seatingArrangement' | 'winCondition' | 'roundCount'
+
+interface AcePresetDefinition {
+  defaults: {
+    scoringType: 'individual' | 'group'
+    pointCapture: ReportingMode
+    seatingArrangement: 'alternating' | 'block'
+    winCondition: WinCondition
+    totalRounds: number
+    useQuickFill: boolean
+    quickFillAmount: number
+  }
+  hiddenSettings: PresetLockedSetting[]
+}
+
+const acePresets: Partial<Record<'swipe' | 'adaptive', AcePresetDefinition>> = {
+  swipe: {
+    defaults: {
+      scoringType: 'individual',
+      pointCapture: 'individual_inputs',
+      seatingArrangement: 'alternating',
+      winCondition: 'lowest_wins',
+      totalRounds: 12,
+      useQuickFill: true,
+      quickFillAmount: -10
+    },
+    hiddenSettings: ['scoringFramework', 'pointCapture', 'seatingArrangement', 'winCondition', 'roundCount']
+  }
+}
+
 const props = defineProps<{
   mode: 'swipe' | 'adaptive'
 }>()
+
+const selectedPreset = computed(() => acePresets[props.mode])
+const isSettingHidden = (setting: PresetLockedSetting) => selectedPreset.value?.hiddenSettings.includes(setting) ?? false
 
 const emit = defineEmits<{
   (e: 'complete', payload: { config: ACEConfig; playerNames: string[]; structuredGroups?: GroupEntry[] }): void
@@ -38,29 +73,83 @@ const winCondition = ref<WinCondition>('lowest_wins')
 const totalRounds = ref<number>(12)
 const useQuickFill = ref<boolean>(true)
 const quickFillAmount = ref<number>(-10)
+const groupCount = ref<number>(2)
+const maxPlayers = ref<number | null>(null)
+const groupValidationMessage = ref('')
+const maxPlayersValidationMessage = ref('')
+const roundsValidationMessage = ref('')
+const playerValidationMessage = ref('')
 
 // Seating List Tracks
-const flatPlayers = ref<string[]>(['', '', ''])
+const flatPlayers = ref<string[]>(['', ''])
 const groupEntries = ref<GroupEntry[]>([
   { id: 'g1', name: 'Group 1', players: ['', ''] },
   { id: 'g2', name: 'Group 2', players: ['', ''] }
 ])
 
 // Flat Player Modifiers
-const addPlayerSlot = () => flatPlayers.value.push('')
 const removePlayerSlot = (idx: number) => {
   if (flatPlayers.value.length > 2) flatPlayers.value.splice(idx, 1)
 }
 
 // Nested Group Modifiers
 const addGroupSlot = () => {
-  const nextId = `g_${Date.now()}`
+  const nextId = `g_${Date.now()}_${groupEntries.value.length}`
   groupEntries.value.push({ id: nextId, name: `Group ${groupEntries.value.length + 1}`, players: ['', ''] })
 }
-const removeGroupSlot = (idx: number) => {
-  if (groupEntries.value.length > 2) groupEntries.value.splice(idx, 1)
+const resizeGroups = (count: number) => {
+  while (groupEntries.value.length < count) addGroupSlot()
+  while (groupEntries.value.length > count) groupEntries.value.pop()
 }
+
+const updateGroupCount = (event: Event) => {
+  const value = Number((event.target as HTMLInputElement).value)
+  if (!Number.isInteger(value) || value < 2) {
+    groupValidationMessage.value = 'A team game needs at least two groups.'
+    groupCount.value = Math.max(2, groupCount.value)
+    return
+  }
+  groupValidationMessage.value = ''
+  groupCount.value = value
+  resizeGroups(value)
+}
+
+const countEnteredPlayers = () => {
+  if (useNestedGroupInputs.value) {
+    return groupEntries.value.reduce((count, group) => count + group.players.filter(name => name.trim()).length, 0)
+  }
+  return flatPlayers.value.filter(name => name.trim()).length
+}
+
+const updateMaxPlayers = (event: Event) => {
+  const rawValue = (event.target as HTMLInputElement).value
+  const parsed = rawValue === '' ? null : Number(rawValue)
+  if (parsed !== null && (!Number.isInteger(parsed) || parsed < 2)) {
+    maxPlayersValidationMessage.value = 'Maximum players must be at least two, or leave it empty for no limit.'
+    maxPlayers.value = null
+    return
+  }
+  maxPlayers.value = parsed
+  maxPlayersValidationMessage.value = ''
+}
+
+const setRounds = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const parsed = Number(input.value)
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    roundsValidationMessage.value = 'Enter at least one round.'
+    input.value = String(totalRounds.value)
+    return
+  }
+  totalRounds.value = parsed
+  roundsValidationMessage.value = ''
+}
+
 const addPlayerToGroup = (gIdx: number) => {
+  if (maxPlayers.value !== null && countEnteredPlayers() >= maxPlayers.value) {
+    playerValidationMessage.value = 'Max number of players reached.'
+    return
+  }
   const targetGroup = groupEntries.value[gIdx]
   // FIX: Guard against undefined lookups cleanly
   if (targetGroup && targetGroup.players) {
@@ -76,15 +165,51 @@ const removePlayerFromGroup = (gIdx: number, pIdx: number) => {
   }
 }
 
+const addFlatPlayer = () => {
+  if (maxPlayers.value !== null && countEnteredPlayers() >= maxPlayers.value) {
+    playerValidationMessage.value = 'Max number of players reached.'
+    return
+  }
+  flatPlayers.value.push('')
+}
+
+const updatePlayerName = (event: Event, previousValue: string, update: (value: string) => void) => {
+  const input = event.target as HTMLInputElement
+  const nextValue = input.value
+  const enteredCount = countEnteredPlayers() - (previousValue.trim() ? 1 : 0) + (nextValue.trim() ? 1 : 0)
+  if (maxPlayers.value !== null && enteredCount > maxPlayers.value) {
+    input.value = previousValue
+    playerValidationMessage.value = 'Max number of players reached.'
+    return
+  }
+  update(nextValue)
+  playerValidationMessage.value = ''
+}
+
+const updateFlatPlayer = (index: number, event: Event) => {
+  updatePlayerName(event, flatPlayers.value[index] || '', value => {
+    flatPlayers.value[index] = value
+  })
+}
+
+const updateGroupedPlayer = (groupIndex: number, playerIndex: number, event: Event) => {
+  const group = groupEntries.value[groupIndex]
+  if (!group) return
+  updatePlayerName(event, group.players[playerIndex] || '', value => {
+    group.players[playerIndex] = value
+  })
+}
+
 // Initialize Preset Rules
 onMounted(() => {
-  if (props.mode === 'swipe') {
-    scoringType.value = 'individual'
-    pointCapture.value = 'individual_inputs'
-    winCondition.value = 'lowest_wins'
-    totalRounds.value = 12
-    useQuickFill.value = true
-    quickFillAmount.value = -10
+  if (selectedPreset.value) {
+    scoringType.value = selectedPreset.value.defaults.scoringType
+    pointCapture.value = selectedPreset.value.defaults.pointCapture
+    seatingArrangement.value = selectedPreset.value.defaults.seatingArrangement
+    winCondition.value = selectedPreset.value.defaults.winCondition
+    totalRounds.value = selectedPreset.value.defaults.totalRounds
+    useQuickFill.value = selectedPreset.value.defaults.useQuickFill
+    quickFillAmount.value = selectedPreset.value.defaults.quickFillAmount
   } else {
     // ACE Free Mode Baseline Defaults
     scoringType.value = 'individual'
@@ -112,34 +237,48 @@ const useNestedGroupInputs = computed(() => {
 
 // Registry Validation Engine
 const isFormValid = computed(() => {
+  if (!Number.isInteger(totalRounds.value) || totalRounds.value < 1) return false
+  const playerCount = countEnteredPlayers()
+  if (playerCount < 2 || (maxPlayers.value !== null && playerCount > maxPlayers.value)) return false
   if (useNestedGroupInputs.value) {
     const validGroups = groupEntries.value.filter(g => g.players.some(p => p.trim() !== ''))
     return validGroups.length >= 2
   }
-  return flatPlayers.value.filter(name => name.trim() !== '').length >= 2
+  return true
 })
 
-const validationMessage = ref('')
-
 const selectScoringType = (type: 'individual' | 'group') => {
-  if (props.mode === 'swipe') {
-    validationMessage.value = 'Swipe uses individual scoring.'
-    return
-  }
-
-  validationMessage.value = ''
+  groupValidationMessage.value = ''
   scoringType.value = type
 }
 
 const handleSubmit = () => {
+  playerValidationMessage.value = ''
+  groupValidationMessage.value = ''
+  roundsValidationMessage.value = ''
   if (!isFormValid.value) {
-    validationMessage.value = useNestedGroupInputs.value
-      ? 'Add at least two groups with players.'
-      : 'Add at least two players.'
+    const playerCount = countEnteredPlayers()
+    if (maxPlayers.value !== null && playerCount > maxPlayers.value) {
+      playerValidationMessage.value = `Maximum is ${maxPlayers.value} players.`
+      return
+    }
+    if (useNestedGroupInputs.value && groupEntries.value.filter(group => group.players.some(name => name.trim())).length < 2) {
+      playerValidationMessage.value = 'Add players to at least two groups.'
+      return
+    }
+    if (scoringType.value === 'group' && groupCount.value < 2) {
+      groupValidationMessage.value = 'A team game needs at least two groups.'
+      return
+    }
+    if (playerCount < 2) {
+      playerValidationMessage.value = 'Add at least two players.'
+      return
+    }
+    roundsValidationMessage.value = 'Enter at least one round.'
     return
   }
 
-  validationMessage.value = ''
+  maxPlayersValidationMessage.value = ''
 
   let finalNames: string[] = []
   let style: GroupingStyle = 'single_person_scoring'
@@ -164,6 +303,8 @@ const handleSubmit = () => {
     reportingMode: pointCapture.value,
     groupingStyle: style,
     totalRounds: totalRounds.value,
+    totalGroups: scoringType.value === 'group' ? groupCount.value : undefined,
+    maxPlayers: maxPlayers.value,
     useQuickFill: useQuickFill.value,
     quickFillAmount: quickFillAmount.value
   }
@@ -176,34 +317,28 @@ const handleSubmit = () => {
 }
 </script>
 
-
 <template>
-  <div class="w-full bg-slate-800/90 border border-slate-700/50 rounded-2xl p-5 shadow-xl max-w-md mx-auto">
+  <div class="w-full bg-slate-800/90 border border-slate-700/50 rounded-2xl p-5 shadow-xl max-w-md mx-auto select-none">
 
     <div class="flex items-center justify-between mb-4 border-b border-slate-700/40 pb-2">
-      <h3 class="text-xs font-black text-slate-300 uppercase tracking-wider">ACE Score Pad Setup</h3>
-      <span class="text-[10px] bg-purple-900/50 border border-purple-500/30 text-purple-300 px-2 py-0.5 rounded-full font-mono font-bold uppercase">
-        {{ props.mode === 'swipe' ? 'SWIPE' : 'ACE' }}
-      </span>
+      <h3 class="text-xs font-black text-slate-300 uppercase tracking-wider">Score Page Setup</h3>
     </div>
 
     <form @submit.prevent="handleSubmit" class="space-y-5">
 
       <!-- QUESTION 1: Scoring Type Framework -->
-      <div class="space-y-1.5">
+      <div v-if="!isSettingHidden('scoringFramework')" class="space-y-1.5">
         <label class="block text-xs font-black text-slate-400 uppercase tracking-wider">Scoring Framework</label>
         <div class="grid grid-cols-2 gap-2">
           <button
             type="button"
-            :aria-disabled="props.mode === 'swipe'"
             @click="selectScoringType('individual')"
             :class="['py-2 rounded-xl text-xs font-bold border transition-colors', scoringType === 'individual' ? 'bg-purple-600 border-purple-400 text-white font-black' : 'bg-slate-900 border-slate-700 text-slate-500']"
           >
-            INDIVIDUAL SCORING {{ props.mode === 'swipe' ? '🔒' : '' }}
+            INDIVIDUAL SCORING
           </button>
           <button
             type="button"
-            :aria-disabled="props.mode === 'swipe'"
             @click="selectScoringType('group')"
             :class="['py-2 rounded-xl text-xs font-bold border transition-colors', scoringType === 'group' ? 'bg-purple-600 border-purple-400 text-white font-black' : 'bg-slate-900 border-slate-700 text-slate-500']"
           >
@@ -212,107 +347,192 @@ const handleSubmit = () => {
         </div>
       </div>
 
-      <!-- QUESTION 2: Point Capture Method (Conditional Group Trigger) -->
-      <div v-if="showPointCaptureQuestion" class="space-y-1.5 pt-1 animate-fade-in">
-        <label class="block text-xs font-black text-slate-400 uppercase tracking-wider">Point Capture Strategy</label>
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            @click="pointCapture = 'individual_inputs'"
-            :class="['py-2 rounded-xl text-xs font-bold border transition-colors', pointCapture === 'individual_inputs' ? 'bg-purple-600 border-purple-400 text-white font-black' : 'bg-slate-900 border-slate-700 text-slate-400']"
-          >
-            INDIVIDUALLY CAPTURED
-          </button>
-          <button
-            type="button"
-            @click="pointCapture = 'shared_team_input'"
-            :class="['py-2 rounded-xl text-xs font-bold border transition-colors', pointCapture === 'shared_team_input' ? 'bg-purple-600 border-purple-400 text-white font-black' : 'bg-slate-900 border-slate-700 text-slate-400']"
-          >
-            SINGLE GROUP INPUT
-          </button>
-        </div>
-      </div>
+      <!-- 👥 NESTED GROUP SETTINGS CONTAINER (Styled as a Fieldset with Legend Border) -->
+      <fieldset
+        v-if="scoringType === 'group' && (showPointCaptureQuestion || showSeatingQuestion)"
+        class="bg-slate-900/40 border border-slate-700/60 rounded-xl px-3.5 pb-4 pt-1 space-y-4 animate-fade-in"
+      >
+        <legend class="px-1.5 text-xs font-black text-slate-400 uppercase tracking-wider flex items-center space-x-1">
+          <span>Group Rule Fine-Tuning</span>
+        </legend>
 
-      <!-- QUESTION 3: Seating Configuration (Conditional Arrangement Trigger) -->
-      <div v-if="showSeatingQuestion" class="space-y-1.5 pt-1">
-        <label class="block text-xs font-black text-slate-400 uppercase tracking-wider">Seating Arrangement</label>
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            @click="seatingArrangement = 'alternating'"
-            :class="['py-2 rounded-xl text-xs font-bold border transition-colors', seatingArrangement === 'alternating' ? 'bg-purple-600 border-purple-400 text-white font-black' : 'bg-slate-900 border-slate-700 text-slate-400']"
-          >
-            ALTERNATING SEATS
-          </button>
-          <button
-            type="button"
-            @click="seatingArrangement = 'block'"
-            :class="['py-2 rounded-xl text-xs font-bold border transition-colors', seatingArrangement === 'block' ? 'bg-purple-600 border-purple-400 text-white font-black' : 'bg-slate-900 border-slate-700 text-slate-400']"
-          >
-            SITTING TOGETHER (BLOCK)
-          </button>
+        <!-- QUESTION 2: Point Capture Method (Conditional Group Trigger) -->
+        <div v-if="showPointCaptureQuestion && !isSettingHidden('pointCapture')" class="space-y-1.5 pt-1">
+          <label class="block text-xs font-black text-slate-400 uppercase tracking-wider">Point Capture Strategy</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              @click="pointCapture = 'individual_inputs'"
+              :class="['py-2 rounded-xl text-xs font-bold border transition-colors', pointCapture === 'individual_inputs' ? 'bg-purple-600 border-purple-400 text-white font-black' : 'bg-slate-900 border-slate-700 text-slate-400']"
+            >
+              INDIVIDUALLY CAPTURED
+            </button>
+            <button
+              type="button"
+              @click="pointCapture = 'shared_team_input'"
+              :class="['py-2 rounded-xl text-xs font-bold border transition-colors', pointCapture === 'shared_team_input' ? 'bg-purple-600 border-purple-400 text-white font-black' : 'bg-slate-900 border-slate-700 text-slate-400']"
+            >
+              SINGLE GROUP INPUT
+            </button>
+          </div>
         </div>
-      </div>
+
+        <label class="block w-full space-y-1.5">
+          <span class="block text-xs font-black text-slate-400 uppercase tracking-wider">Number of Groups</span>
+          <input
+            :value="groupCount"
+            type="number"
+            min="2"
+            step="1"
+            inputmode="numeric"
+            @change="updateGroupCount"
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-purple-500"
+          />
+          <p v-if="groupValidationMessage" class="text-xs font-bold text-rose-400" role="alert">{{ groupValidationMessage }}</p>
+        </label>
+
+        <!-- QUESTION 3: Seating Configuration (Conditional Arrangement Trigger) -->
+        <div v-if="showSeatingQuestion && !isSettingHidden('seatingArrangement')" class="space-y-1.5 pt-1">
+          <label class="block text-xs font-black text-slate-400 uppercase tracking-wider">Seating Arrangement</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              @click="seatingArrangement = 'alternating'"
+              :class="['py-2 rounded-xl text-xs font-bold border transition-colors', seatingArrangement === 'alternating' ? 'bg-purple-600 border-purple-400 text-white font-black' : 'bg-slate-900 border-slate-700 text-slate-400']"
+            >
+              ALTERNATING SEATS
+            </button>
+            <button
+              type="button"
+              @click="seatingArrangement = 'block'"
+              :class="['py-2 rounded-xl text-xs font-bold border transition-colors', seatingArrangement === 'block' ? 'bg-purple-600 border-purple-400 text-white font-black' : 'bg-slate-900 border-slate-700 text-slate-400']"
+            >
+              SITTING TOGETHER (BLOCK)
+            </button>
+          </div>
+        </div>
+      </fieldset>
+
+            <!-- 🎮 NEW SECTION: ROUNDS & PLAYERS CONTAINER (Styled as a Fieldset with Legend Border) -->
+      <fieldset class="rounded-xl border border-slate-700/60 bg-slate-900/30 px-3.5 pb-4 pt-1">
+        <legend class="px-1.5 text-xs font-black text-slate-400 uppercase tracking-wider flex items-center space-x-1">
+          <span>Rounds & Players</span>
+        </legend>
+
+        <div class="grid grid-cols-2 gap-3 mt-1">
+          <label v-if="!isSettingHidden('roundCount')" class="space-y-1.5">
+            <span class="block text-xs font-black text-slate-400 uppercase tracking-wider">Rounds</span>
+            <input
+              :value="totalRounds"
+              type="number"
+              min="1"
+              step="1"
+              inputmode="numeric"
+              @change="setRounds"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-purple-500"
+            />
+            <p v-if="roundsValidationMessage" class="text-xs font-bold text-rose-400" role="alert">{{ roundsValidationMessage }}</p>
+          </label>
+          <label class="space-y-1.5">
+            <span class="block text-xs font-black text-slate-400 uppercase tracking-wider">
+              Max Players <span class="text-[10px] font-medium normal-case tracking-normal text-slate-500">(Optional)</span>
+            </span>
+            <input
+              :value="maxPlayers ?? ''"
+              type="number"
+              min="2"
+              step="1"
+              inputmode="numeric"
+              @change="updateMaxPlayers"
+              placeholder="No limit"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-purple-500 placeholder-slate-600"
+            />
+            <p v-if="maxPlayersValidationMessage" class="text-xs font-bold text-rose-400" role="alert">{{ maxPlayersValidationMessage }}</p>
+          </label>
+        </div>
+      </fieldset>
+
+      <!-- Win Condition Core Target Option Panel Card -->
+      <fieldset v-if="!isSettingHidden('winCondition')" class="w-full rounded-xl border border-slate-700/60 bg-slate-900/30 px-3.5 py-2.5">
+        <legend class="px-1.5 text-xs font-black text-slate-400 uppercase tracking-wider">Winning Score</legend>
+        <div class="flex flex-col">
+          <label class="flex items-center gap-2 py-1 text-xs font-bold text-slate-200 cursor-pointer">
+            <input v-model="winCondition" type="radio" value="highest_wins" class="accent-purple-500" />
+            Highest
+          </label>
+          <label class="flex items-center gap-2 py-1 text-xs font-bold text-slate-200 cursor-pointer">
+            <input v-model="winCondition" type="radio" value="lowest_wins" class="accent-purple-500" />
+            Lowest
+          </label>
+        </div>
+      </fieldset>
 
       <!-- Swipe Winner Quick Fill Option Panel -->
-      <div v-if="props.mode === 'swipe'" class="p-3 bg-slate-900/50 border border-teal-500/20 rounded-xl text-xs space-y-3">
-        <span class="block text-slate-400 font-bold uppercase tracking-wider">Winner Quickfill Value</span>
+      <fieldset v-if="props.mode === 'swipe'" class="rounded-xl border border-teal-500/20 bg-slate-900/50 px-3.5 pb-3 pt-1 text-xs space-y-2.5">
+        <legend class="px-1.5 text-xs font-black text-slate-400 uppercase tracking-wider">Winner Quickfill Value</legend>
         <div class="grid grid-cols-2 gap-3">
           <button type="button" @click="quickFillAmount = 0" :class="['py-2 rounded-xl text-xs font-black border tracking-wider transition-all', quickFillAmount === 0 ? 'bg-gradient-to-br from-teal-500 to-emerald-600 border-teal-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-400']">0 PTS</button>
           <button type="button" @click="quickFillAmount = -10" :class="['py-2 rounded-xl text-xs font-black border tracking-wider transition-all', quickFillAmount === -10 ? 'bg-gradient-to-br from-teal-500 to-emerald-600 border-teal-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-400']">-10 PTS</button>
         </div>
-      </div>
+      </fieldset>
 
       <!-- PLAYER ENTRY MATRIX LAYER -->
-      <div class="pt-4 border-t border-slate-700/40 space-y-3">
+      <fieldset class="rounded-xl border border-slate-700/60 bg-slate-900/30 px-3.5 pb-4 pt-1 space-y-3.5">
+        <legend class="px-1.5 text-xs font-black text-slate-400 uppercase tracking-wider">Players</legend>
 
         <!-- VARIANT 1: Nested Team Group Cards Box Layout -->
         <div v-if="useNestedGroupInputs" class="space-y-4">
-          <div class="flex justify-between items-center">
+          <div class="flex justify-between items-center pl-0.5">
             <span class="text-xs font-black text-slate-400 uppercase tracking-wider">Group Assignments</span>
-            <button type="button" @click="addGroupSlot" class="text-xs text-blue-400 font-extrabold hover:text-blue-300 uppercase tracking-wide cursor-pointer">+ Add Group</button>
           </div>
 
-          <div v-for="(group, gIdx) in groupEntries" :key="group.id" class="bg-slate-900/60 border border-slate-700 rounded-xl p-3 space-y-2">
-            <div class="flex justify-between items-center">
-              <input v-model="group.name" class="bg-transparent text-xs font-black text-purple-400 uppercase tracking-wide focus:outline-none w-2/3 border-b border-transparent focus:border-purple-500/40" />
-              <button v-if="groupEntries.length > 2" type="button" @click="removeGroupSlot(gIdx)" class="text-[10px] text-rose-400 font-bold uppercase tracking-wider">Remove Group</button>
+          <div
+            v-for="(group, gIdx) in groupEntries"
+            :key="group.id"
+            class="bg-slate-900/50 border border-purple-500/10 rounded-xl p-3.5 space-y-3 transition-colors shadow-inner"
+          >
+            <div class="flex justify-between items-center border-b border-slate-700/40 pb-1.5">
+              <div class="flex items-center space-x-1.5 w-full">
+                <span class="text-xs text-purple-400/80">📋</span>
+                <input v-model="group.name" class="bg-transparent text-xs font-black text-purple-400 uppercase tracking-wide focus:outline-none w-full border-b border-transparent focus:border-purple-500/40" />
+              </div>
             </div>
 
             <div v-for="(_, pIdx) in group.players" :key="pIdx" class="flex items-center space-x-2">
               <input v-model="group.players[pIdx]" type="text" placeholder="Player Name" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none placeholder-slate-600 font-bold" />
               <button v-if="group.players.length > 1" type="button" @click="removePlayerFromGroup(gIdx, pIdx)" class="text-slate-500 hover:text-rose-400 text-xs px-1">✕</button>
             </div>
-            <button type="button" @click="addPlayerToGroup(gIdx)" class="text-[10px] text-slate-400 hover:text-slate-300 font-bold uppercase tracking-widest pt-1">+ Add Player to Group</button>
+
+            <div class="pt-0.5">
+              <button type="button" @click="addPlayerToGroup(gIdx)" class="text-[10px] text-slate-400 hover:text-slate-300 font-bold uppercase tracking-widest pt-1">+ Add Player to Group</button>
+            </div>
           </div>
         </div>
 
-        <!-- VARIANT 2: Traditional Sequential Clockwise Layout List -->
-        <div v-else class="space-y-2">
-          <div class="flex justify-between items-center">
+        <div v-else class="space-y-2.5">
+          <div class="flex justify-between items-center px-0.5">
             <span class="text-xs font-black text-slate-400 uppercase tracking-wider">Seating Order (Clockwise)</span>
-            <button type="button" @click="addPlayerSlot" class="text-xs text-blue-400 font-extrabold hover:text-blue-300 uppercase tracking-wide cursor-pointer">+ Add Player</button>
+            <button type="button" @click="addFlatPlayer" class="text-xs text-blue-400 font-extrabold hover:text-blue-300 uppercase tracking-wide cursor-pointer">+ Add Player</button>
           </div>
           <div v-for="(_, index) in flatPlayers" :key="index" class="flex items-center space-x-2">
-            <span class="text-xs font-mono text-slate-500 font-bold w-12">Seat {{ index + 1 }}</span>
+            <span class="text-xs font-mono text-slate-500 font-bold w-16 shrink-0 whitespace-nowrap pl-1">Player {{ index + 1 }}</span>
             <input v-model="flatPlayers[index]" type="text" placeholder="Player Name" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none placeholder-slate-600" />
             <button v-if="flatPlayers.length > 2" type="button" @click="removePlayerSlot(index)" class="text-slate-500 hover:text-rose-400 text-xs px-1">✕</button>
           </div>
         </div>
-      </div>
+        <p v-if="playerValidationMessage" class="text-xs font-bold text-rose-400" role="alert">
+          {{ playerValidationMessage }}
+        </p>
+      </fieldset>
 
-      <!-- Action Footer Button Row -->
-      <div class="pt-2 flex flex-col gap-2">
+      <div class="pt-3 flex flex-col gap-2">
         <button
           type="submit"
-          :class="['w-full font-black text-xs py-4 rounded-xl shadow-lg transition-all tracking-wider uppercase border', isFormValid ? 'bg-gradient-to-r from-blue-500 to-indigo-600 border-blue-400/20 text-white cursor-pointer active:scale-98 shadow-blue-950/40' : 'bg-slate-800 border-slate-700 text-slate-500 cursor-pointer']"
+          :class="['w-full font-black text-xs py-4 rounded-xl shadow-lg transition-all tracking-wider uppercase border', isFormValid ? 'bg-gradient-to-r from-blue-500 to-indigo-600 border-blue-400/20 text-white cursor-pointer active:scale-98 shadow-blue-950/40' : 'bg-slate-800 border-slate-700 text-slate-500']"
         >
           START SCORING ➔
         </button>
-        <p v-if="validationMessage" class="text-xs font-bold text-rose-400" role="alert">
-          {{ validationMessage }}
-        </p>
-        <button type="button" @click="emit('cancel')" class="w-full text-xs font-bold text-slate-500 hover:text-slate-400 transition-colors uppercase tracking-wider py-2">Cancel</button>
+        <button type="button" @click="emit('cancel')" class="w-full text-xs font-bold text-slate-500 hover:text-slate-400 transition-colors uppercase tracking-wider py-1.5">Cancel</button>
       </div>
 
     </form>

@@ -1,15 +1,15 @@
 ---
 id: "feat-home-page-card-updates-2026-09-28"
-status: "todo"
+status: "done"
 priority: "medium"
 assignee: null
 epic: null
 dueDate: null
 created: "2026-09-28T17:36:42.789Z"
-modified: "2026-09-28T18:02:38.893Z"
-completedAt: null
+modified: "2026-09-28T19:04:27.721Z"
+completedAt: "2026-09-28T19:04:27.722Z"
 labels: []
-order: "a0"
+order: "Zz"
 ---
 # Feat: Home page card updates
 
@@ -19,15 +19,23 @@ LAYOUT CHANGE:
 
 - The Card Upper Content marked by its named comment, is two columns.  With the subtitle, title, and description in one column and the icon in the second. That is a waste of space for mobile devices.  I'd like the description broken out and put below that set of columns and it takes up the whole width of its container.
 
+TITLES
+
+- For ACE ENGINE drop the word 'ENGINE'
+
 TAGLINES
 
 - I'd like to add a tagline to the game's object (req)
-- These &lt;p class="taglines"&gt; or &lt;span class="taglines"&gt; text should go above the title, not the subtitle, which I think is currently there.
+- Use a p tag and these classes, update the data-v-... as needed.
+  - &lt;p data-v-... class="text-\[10px\] font-bold text-slate-400 uppercase tracking-widest leading-none mb-4 whitespace-nowrap"&gt; ...&lt;/span&gt;
+- Canasta - Melds made simple
+- Swipe - Every Point Counts
+- ACE - Your table. Your rules
 
 SUBTITLES
 
 - I'd like to be sure that the subtitles are in to the game's object (opt)
-- These should show up under the card titles as an &lt;h3 class="subtitles"&gt;
+- These should show up in the description as the first element as an &lt;h3 class="subtitles"&gt;. Use a v-if to show the line if one exist.
 - Canasta should get one saying "Hand, Knee, and Foot"
 
 DESCRIPTIONS

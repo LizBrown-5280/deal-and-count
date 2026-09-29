@@ -21,6 +21,8 @@ export interface PersistedSession extends SessionStateFields {
     reportingMode: 'individual_inputs' | 'shared_team_input'
     groupingStyle: 'single_person_scoring' | 'alternating_seats' | 'block_seats'
     totalRounds: number
+    totalGroups?: number
+    maxPlayers?: number | null
     useQuickFill: boolean
     quickFillAmount: number
   }

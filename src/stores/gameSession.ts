@@ -12,6 +12,8 @@ export interface ACEConfig {
   reportingMode: ReportingMode
   groupingStyle: GroupingStyle
   totalRounds: number
+  totalGroups?: number
+  maxPlayers?: number | null
   useQuickFill: boolean
   quickFillAmount: number
 }
@@ -40,6 +42,7 @@ export const useGameSessionStore = defineStore('gameSession', () => {
     reportingMode: 'individual_inputs',
     groupingStyle: 'single_person_scoring',
     totalRounds: 12,
+    maxPlayers: null,
     useQuickFill: true,
     quickFillAmount: -10
   })
@@ -225,7 +228,7 @@ const getStorageKey = () => {
         if (setupConfig.groupingStyle === 'single_person_scoring') {
           assignedTeamId = seatIndex
         } else if (setupConfig.groupingStyle === 'alternating_seats') {
-          assignedTeamId = (index % 2) + 1
+          assignedTeamId = (index % (setupConfig.totalGroups || 2)) + 1
         } else if (setupConfig.groupingStyle === 'block_seats') {
           const groupMatch = structuredGroups?.findIndex(g => g.players.includes(name))
           assignedTeamId = groupMatch !== undefined && groupMatch !== -1 ? groupMatch + 1 : 1
@@ -237,7 +240,7 @@ const getStorageKey = () => {
 
     totalTeamsCount = setupConfig.reportingMode === 'shared_team_input'
       ? players.value.length
-      : (setupConfig.groupingStyle === 'single_person_scoring' ? players.value.length : 2)
+      : (setupConfig.groupingStyle === 'single_person_scoring' ? players.value.length : setupConfig.totalGroups || 2)
 
     rounds.value = Array.from({ length: config.value.totalRounds }, (_, i) => {
       const initialScores: Record<string, number | null> = {}
