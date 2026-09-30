@@ -42,7 +42,7 @@ const compactNames = (names: string[]) => {
     const trimmedName = name.trim()
     const base = trimmedName.slice(0, 4)
     if ((baseCounts.get(base.toLowerCase()) || 0) < 2) {
-      return [name, trimmedName.length > 4 ? base : trimmedName]
+      return [name, trimmedName.length > 4 ? `${base}...` : trimmedName]
     }
 
     const nameParts = trimmedName.split(/\s+/)
@@ -341,7 +341,7 @@ const toggleQuickFillValue = () => {
               <tr class="bg-slate-900/60 border-b border-slate-700/60 text-[10px] font-black tracking-widest text-slate-400 uppercase">
                 <!-- Frozen Left Name Header Column -->
                 <th class="score-player-column sticky left-0 bg-slate-800 z-20 p-3 w-48 shadow-[2px_0_5px_rgba(0,0,0,0.3)]">
-                  {{ config.reportingMode === 'individual_inputs' ? 'PLAYER DETAILS' : 'TEAM GROUPS' }}
+                  {{ config.reportingMode === 'individual_inputs' ? 'PLAYERS' : 'TEAM GROUPS' }}
                 </th>
 
                 <!-- Totals Placement Route A: Placed right next to player identifiers -->
@@ -381,7 +381,10 @@ const toggleQuickFillValue = () => {
                   ></div>
 
                   <div class="flex items-center justify-between space-x-2 min-w-0 pl-1">
-                    <span class="font-black text-sm text-slate-100 truncate tracking-wide">
+                    <span class="player-name-full hidden md:block font-black text-sm text-slate-100 truncate tracking-wide">
+                      {{ row.displayName }}
+                    </span>
+                    <span class="player-name-compact block md:hidden font-black text-sm text-slate-100 truncate tracking-wide">
                       {{ row.compactDisplayName }}
                     </span>
                   </div>
@@ -458,7 +461,7 @@ const toggleQuickFillValue = () => {
         </div>
 
         <!-- Footer Score Controls Toolbar -->
-        <div class="bg-slate-900/80 px-4 py-4 border-t border-slate-700/50 flex flex-wrap items-center justify-between gap-3">
+        <div class="score-footer bg-slate-900/80 px-4 py-4 border-t border-slate-700/50 flex flex-wrap items-center justify-between gap-3">
           <p class="text-xs text-slate-400 font-medium">
             <template v-if="props.readOnly">
               Completed game
@@ -468,7 +471,7 @@ const toggleQuickFillValue = () => {
             </template>
           </p>
 
-          <div v-if="!props.readOnly" class="flex flex-wrap items-center justify-end gap-2">
+          <div v-if="!props.readOnly" class="score-footer-actions flex flex-wrap items-center justify-end gap-2">
             <button
               v-if="!isLastRound"
               type="button"
@@ -632,6 +635,38 @@ input[type=number] {
 
   .score-table input[type='number'] {
     font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .score-player-column {
+    width: 6rem !important;
+    min-width: 6rem !important;
+    max-width: 6rem !important;
+  }
+
+  .sticky-total-left {
+    left: calc(8rem - 1px) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .score-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .score-footer > p,
+  .score-footer-actions,
+  .score-footer-actions > button,
+  .score-footer > button {
+    width: 100%;
+  }
+
+  .score-footer-actions {
+    flex-direction: column;
+    align-items: stretch;
+    margin-top: 2rem;
   }
 }
 </style>

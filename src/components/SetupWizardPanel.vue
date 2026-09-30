@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, nextTick } from 'vue'
 
 export type WinCondition = 'lowest_wins' | 'highest_wins'
 export type ReportingMode = 'individual_inputs' | 'shared_team_input'
@@ -99,15 +99,12 @@ const capitalizeGroupedPlayer = (groupIndex: number, playerIndex: number) => {
 
 // Seating List Tracks
 const flatPlayers = ref<string[]>(['', ''])
+const flatPlayerInputs = ref<HTMLInputElement[]>([])
+const startScoringButton = ref<HTMLButtonElement | null>(null)
 const groupEntries = ref<GroupEntry[]>([
   { id: 'g1', name: 'Group 1', players: ['', ''] },
   { id: 'g2', name: 'Group 2', players: ['', ''] }
 ])
-
-// Flat Player Modifiers
-const removePlayerSlot = (idx: number) => {
-  if (flatPlayers.value.length > 2) flatPlayers.value.splice(idx, 1)
-}
 
 // Nested Group Modifiers
 const addGroupSlot = () => {
@@ -182,12 +179,53 @@ const removePlayerFromGroup = (gIdx: number, pIdx: number) => {
   }
 }
 
-const addFlatPlayer = () => {
+const setFlatPlayerInputRef = (element: unknown, index: number) => {
+  if (element instanceof HTMLInputElement) flatPlayerInputs.value[index] = element
+}
+
+const addFlatPlayer = (): boolean => {
   if (maxPlayers.value !== null && countEnteredPlayers() >= maxPlayers.value) {
     playerValidationMessage.value = 'Max number of players reached.'
-    return
+    return false
   }
   flatPlayers.value.push('')
+  return true
+}
+
+const addFlatPlayerAndFocus = () => {
+  if (addFlatPlayer()) void nextTick(() => flatPlayerInputs.value[flatPlayers.value.length - 1]?.focus())
+}
+
+const handleFlatPlayerKeydown = (event: KeyboardEvent, index: number) => {
+  if (index !== flatPlayers.value.length - 1 || event.key !== 'Enter') return
+
+  const input = event.currentTarget as HTMLInputElement
+  if (!input.value.trim()) {
+    event.preventDefault()
+    input.blur()
+    removeFlatPlayer(index)
+    void nextTick(() => startScoringButton.value?.focus())
+    return
+  }
+
+  event.preventDefault()
+  if (addFlatPlayer()) {
+    void nextTick(() => flatPlayerInputs.value[index + 1]?.focus())
+  }
+}
+
+const removeFlatPlayer = (index: number) => {
+  flatPlayers.value.splice(index, 1)
+  void nextTick(() => startScoringButton.value?.focus())
+}
+
+const handleFlatPlayerRemoveKeydown = (event: KeyboardEvent, index: number) => {
+  if (event.key !== 'Tab' && event.key !== 'Enter') return
+
+  if (flatPlayers.value[index]?.trim()) return
+
+  event.preventDefault()
+  removeFlatPlayer(index)
 }
 
 // Initialize Preset Rules
@@ -269,6 +307,15 @@ const handleSubmit = () => {
   }
 
   maxPlayersValidationMessage.value = ''
+
+  flatPlayers.value = flatPlayers.value
+    .map(name => capitalizeName(name.trim()))
+    .filter(Boolean)
+  groupEntries.value.forEach(group => {
+    group.players = group.players
+      .map(name => capitalizeName(name.trim()))
+      .filter(Boolean)
+  })
 
   let finalNames: string[] = []
   let style: GroupingStyle = 'single_person_scoring'
@@ -501,7 +548,7 @@ const handleSubmit = () => {
             </div>
 
             <div v-for="(_, pIdx) in group.players" :key="pIdx" class="flex items-center space-x-2">
-              <input v-model="group.players[pIdx]" type="text" placeholder="Player Name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeGroupedPlayer(gIdx, pIdx)" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none placeholder-slate-600 font-bold" />
+              <input v-model="group.players[pIdx]" type="text" enterkeyhint="next" placeholder="Player Name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeGroupedPlayer(gIdx, pIdx)" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none placeholder-slate-600 font-bold" />
               <button v-if="group.players.length > 1" type="button" @click="removePlayerFromGroup(gIdx, pIdx)" class="text-slate-500 hover:text-rose-400 text-xs px-1">✕</button>
             </div>
 
@@ -514,13 +561,13 @@ const handleSubmit = () => {
         <div v-else class="space-y-2.5">
           <div class="flex justify-between items-center px-0.5">
             <span class="text-xs font-black text-slate-400 uppercase tracking-wider">Seating Order (Clockwise)</span>
-            <button type="button" @click="addFlatPlayer" class="text-xs text-blue-400 font-extrabold hover:text-blue-300 uppercase tracking-wide cursor-pointer">+ Add Player</button>
           </div>
           <div v-for="(_, index) in flatPlayers" :key="index" class="flex items-center space-x-2">
             <span class="text-xs font-mono text-slate-500 font-bold w-16 shrink-0 whitespace-nowrap pl-1">Player {{ index + 1 }}</span>
-            <input v-model="flatPlayers[index]" type="text" placeholder="Player Name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeFlatPlayer(index)" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none placeholder-slate-600" />
-            <button v-if="flatPlayers.length > 2" type="button" @click="removePlayerSlot(index)" class="text-slate-500 hover:text-rose-400 text-xs px-1">✕</button>
+            <input v-model="flatPlayers[index]" :ref="element => setFlatPlayerInputRef(element, index)" type="text" enterkeyhint="next" placeholder="Player Name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeFlatPlayer(index)" @keydown="handleFlatPlayerKeydown($event, index)" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none placeholder-slate-600" />
+            <button type="button" @keydown="handleFlatPlayerRemoveKeydown($event, index)" @click="removeFlatPlayer(index)" class="text-slate-500 hover:text-rose-400 text-xs px-1">✕</button>
           </div>
+          <button type="button" @click="addFlatPlayerAndFocus" class="text-xs text-blue-400 font-extrabold hover:text-blue-300 uppercase tracking-wide cursor-pointer">+ Add Player</button>
         </div>
         <p v-if="playerValidationMessage" class="text-xs font-bold text-rose-400" role="alert">
           {{ playerValidationMessage }}
@@ -529,6 +576,7 @@ const handleSubmit = () => {
 
       <div class="pt-3 flex flex-col gap-2">
         <button
+          ref="startScoringButton"
           type="submit"
           :class="['w-full font-black text-xs py-4 rounded-xl shadow-lg transition-all tracking-wider uppercase border', isFormValid ? 'bg-gradient-to-r from-blue-500 to-indigo-600 border-blue-400/20 text-white cursor-pointer active:scale-98 shadow-blue-950/40' : 'bg-slate-800 border-slate-700 text-slate-500']"
         >
