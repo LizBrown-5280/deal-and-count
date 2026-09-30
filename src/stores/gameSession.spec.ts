@@ -103,6 +103,24 @@ describe('game session lifecycle', () => {
     expect(localStorage.getItem('ace_active_session_swipe')).toBeNull()
   })
 
+  it('adds a late player after an existing player with optional median history', () => {
+    const store = startSession()
+    completeFirstRound(store)
+    store.currentRoundIndex = 2
+    store.addLatePlayer({
+      playerName: 'Taylor',
+      afterSeatIndex: 1,
+      joinCurrentRound: true,
+      previousScoreMode: 'median',
+      groupIndex: null
+    })
+
+    expect(store.players.map(player => player.playerName)).toEqual(['Alex', 'Taylor', 'Sam'])
+    expect(store.players.find(player => player.playerName === 'Taylor')?.seatIndex).toBe(3)
+    expect(store.rounds[0]?.scores['3']).toBe(-2.5)
+    expect(store.rounds[1]?.scores['3']).toBeNull()
+  })
+
   it('resumes a paused session and saves later score edits', () => {
     const store = startSession()
     completeFirstRound(store)

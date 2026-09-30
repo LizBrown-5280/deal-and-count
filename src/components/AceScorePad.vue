@@ -6,6 +6,7 @@ import { useSwipeSettingsStore } from '@/stores/swipeSettings'
 import ConfirmationModal from '@/components/ConfirmationModal.vue'
 import FinalLeaderBoard from '@/components/FinalLeaderBoard.vue'
 import FinalWinnerPanel from '@/components/FinalWinnerPanel.vue'
+import AddLatePlayerModal from '@/components/AddLatePlayerModal.vue'
 
 
 const emit = defineEmits<{
@@ -28,6 +29,7 @@ const isEndGameConfirmationVisible = ref(false)
 const isFirstRound = computed(() => currentRoundIndex.value === 1)
 const isLastRound = computed(() => currentRoundIndex.value === config.value.totalRounds)
 const isWinnerOverlayVisible = ref(false)
+const isAddPlayerModalVisible = ref(false)
 
 /**
  * Adapts your table rows dynamically based on the game's reporting configurations
@@ -79,6 +81,25 @@ const standings = computed(() => {
       ? first.totalScore - second.totalScore
       : second.totalScore - first.totalScore)
 })
+
+const canAddLatePlayer = computed(() => !props.readOnly && (
+  config.value.groupingStyle !== 'alternating_seats'
+))
+
+const groupNames = computed(() => {
+  const groups = new Set(players.value.map(player => player.assignedTeamId))
+  return [...groups].sort((a, b) => a - b).map(groupId => `Group ${groupId}`)
+})
+
+const handleAddLatePlayer = (payload: {
+  playerName: string
+  afterSeatIndex: number | null
+  joinCurrentRound: boolean
+  previousScoreMode: 'blank' | 'median'
+  groupIndex: number | null
+}) => {
+  sessionStore.addLatePlayer(payload)
+}
 
 const requestEndGame = () => {
   if (standings.value.length > 0) isEndGameConfirmationVisible.value = true
@@ -227,6 +248,13 @@ const toggleQuickFillValue = () => {
 
 <template>
   <div class="flex-1 flex flex-col justify-between select-none">
+    <AddLatePlayerModal
+      v-model="isAddPlayerModalVisible"
+      :players="players"
+      :is-group-mode="config.groupingStyle === 'block_seats' || config.reportingMode === 'shared_team_input'"
+      :group-names="groupNames"
+      @add="handleAddLatePlayer"
+    />
     <FinalWinnerPanel
       v-if="isWinnerOverlayVisible && standings[0]"
       :winner-name="standings[0].displayName"
@@ -380,6 +408,16 @@ const toggleQuickFillValue = () => {
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <div v-if="canAddLatePlayer" class="border-t border-slate-700/50 bg-slate-900/60 px-4 py-3 text-right">
+          <button
+            type="button"
+            class="rounded-xl border border-teal-500/40 bg-teal-950/40 px-4 py-2 text-xs font-black uppercase tracking-wider text-teal-300 transition-colors hover:border-teal-400 hover:bg-teal-900/60"
+            @click="isAddPlayerModalVisible = true"
+          >
+            + Add Player
+          </button>
         </div>
 
          <!-- Dynamic Error Validation Feedback Banner Panel -->

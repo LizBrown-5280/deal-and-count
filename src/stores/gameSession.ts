@@ -283,6 +283,39 @@ const getStorageKey = () => {
     }
   }
 
+  const addLatePlayer = (payload: {
+    playerName: string
+    afterSeatIndex: number | null
+    joinCurrentRound: boolean
+    previousScoreMode: 'blank' | 'median'
+    groupIndex: number | null
+  }) => {
+    const nextSeatIndex = players.value.reduce((highest, player) => Math.max(highest, player.seatIndex), 0) + 1
+    const assignedTeamId = payload.groupIndex === null ? nextSeatIndex : payload.groupIndex + 1
+    const newPlayer: PlayerSeat = {
+      seatIndex: nextSeatIndex,
+      playerName: payload.playerName,
+      assignedTeamId
+    }
+    const insertIndex = payload.afterSeatIndex === null
+      ? players.value.length
+      : players.value.findIndex(player => player.seatIndex === payload.afterSeatIndex) + 1
+    players.value.splice(insertIndex < 1 ? players.value.length : insertIndex, 0, newPlayer)
+
+    rounds.value.forEach(round => {
+      const key = nextSeatIndex.toString()
+      let score: number | null = null
+      if (payload.previousScoreMode === 'median' && round.roundNumber < currentRoundIndex.value) {
+        const values = Object.values(round.scores).filter((value): value is number => typeof value === 'number').sort((a, b) => a - b)
+        const middle = Math.floor(values.length / 2)
+        score = values.length === 0 ? null : values.length % 2 === 0 ? ((values[middle - 1] ?? 0) + (values[middle] ?? 0)) / 2 : values[middle] ?? null
+      }
+      round.scores[key] = score
+    })
+
+    persistCurrentSession()
+  }
+
   const completeCurrentRound = () => {
     if (isCompleted.value || completedRounds.value >= config.value.totalRounds) return
 
@@ -479,6 +512,7 @@ const getStorageKey = () => {
     startedAt,
     initializeSession,
     updateCellScore,
+    addLatePlayer,
     completeCurrentRound,
     persistCurrentSession,
     pauseCurrentSession,
