@@ -5,14 +5,11 @@ import { useCanastaSettingsStore } from '@/stores/canastaSettings'
 import GameHeader from '@/components/GameHeader.vue'
 import GameSettingsModal from '@/components/GameSettingsModal.vue'
 
-// Initialize the isolated Canasta Pinia store instance
 const canastaSettingsStore = useCanastaSettingsStore()
 const { settings } = storeToRefs(canastaSettingsStore)
 
-// Local visibility flag for managing overlay state
 const isSettingsOpen = ref(false)
 
-// Pull any previously cached settings from local disk on startup
 onMounted(() => {
   if (typeof canastaSettingsStore.initializeSettings === 'function') {
     canastaSettingsStore.initializeSettings()
@@ -36,7 +33,6 @@ onMounted(() => {
       </div>
     </main>
 
-    <!-- Two-way v-model synchronizes your store settings directly into the modal forms -->
     <GameSettingsModal
       :isOpen="isSettingsOpen"
       game-name="Canasta"

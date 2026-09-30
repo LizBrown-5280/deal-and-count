@@ -5,7 +5,6 @@ import { useGameSessionStore } from '@/stores/gameSession'
 import { gameModeLabel, getSessionStatus, sessionStatusLabel, type GameMode, type SessionStatus } from '@/types/gameSession'
 
 
-// FIX: Declare the required mode parameter prop so targetKey compiles accurately!
 const props = defineProps<{
   mode: GameMode
   historyRetentionDays: number
@@ -25,7 +24,6 @@ interface SessionHistoryEntry {
   players?: Array<{ seatIndex: number; playerName: string }>
 }
 
-// Emits to notify the parent view when actions are tapped
 const emit = defineEmits<{
   (e: 'startNew'): void
   (e: 'loadSession', id: string): void
@@ -35,21 +33,14 @@ const emit = defineEmits<{
 
 const sessionStore = useGameSessionStore()
 
-/**
- * Dynamic Local Database Sync Layer:
- * Replaces old mock arrays with real data streams from your local storage disk.
- */
 const storedSessions = computed(() => {
   try {
-    // Local storage is not reactive; these store fields invalidate the panel after lifecycle changes.
     void sessionStore.completedRounds
     void sessionStore.isActive
-    // FIX: Dynamically generate the disk lookup file target using the active prop id key!
     const targetKey = `${props.mode}_game_history`
     const rawHistory = localStorage.getItem(targetKey)
     const historyList = (rawHistory ? JSON.parse(rawHistory) : []) as SessionHistoryEntry[]
 
-    // Only the newest incomplete session can remain paused; older records stay reopenable as not completed.
     let newestPausedId: string | null = null
     historyList
       .slice()
@@ -64,11 +55,9 @@ const storedSessions = computed(() => {
       localStorage.setItem(targetKey, JSON.stringify(historyList))
     }
 
-    // 2. SORT NEWEST FIRST: Order timeline logs descending by start time stamp
     historyList.sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))
 
     return historyList.map((game) => {
-      // 3. ADD TIME (HH:MM): Render clean human-readable date + time stamp anchors
       let dateLabel = 'Recent Match'
       if (game.startedAt) {
         const gameDate = new Date(game.startedAt)

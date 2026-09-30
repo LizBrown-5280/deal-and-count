@@ -65,7 +65,6 @@ const emit = defineEmits<{
   (e: 'cancel'): void
 }>()
 
-// Core Form State Rules
 const scoringType = ref<'individual' | 'group'>('individual')
 const pointCapture = ref<ReportingMode>('individual_inputs')
 const seatingArrangement = ref<'alternating' | 'block'>('alternating')
@@ -97,7 +96,6 @@ const capitalizeGroupedPlayer = (groupIndex: number, playerIndex: number) => {
   if (group?.players[playerIndex] !== undefined) group.players[playerIndex] = capitalizeName(group.players[playerIndex])
 }
 
-// Seating List Tracks
 const flatPlayers = ref<string[]>(['', ''])
 const flatPlayerInputs = ref<HTMLInputElement[]>([])
 const startScoringButton = ref<HTMLButtonElement | null>(null)
@@ -106,7 +104,6 @@ const groupEntries = ref<GroupEntry[]>([
   { id: 'g2', name: 'Group 2', players: ['', ''] }
 ])
 
-// Nested Group Modifiers
 const addGroupSlot = () => {
   const nextId = `g_${Date.now()}_${groupEntries.value.length}`
   groupEntries.value.push({ id: nextId, name: `Group ${groupEntries.value.length + 1}`, players: ['', ''] })
@@ -165,7 +162,6 @@ const addPlayerToGroup = (gIdx: number) => {
     return
   }
   const targetGroup = groupEntries.value[gIdx]
-  // FIX: Guard against undefined lookups cleanly
   if (targetGroup && targetGroup.players) {
     targetGroup.players.push('')
   }
@@ -173,7 +169,6 @@ const addPlayerToGroup = (gIdx: number) => {
 
 const removePlayerFromGroup = (gIdx: number, pIdx: number) => {
   const targetGroup = groupEntries.value[gIdx]
-  // FIX: Guard both the group container and ensure we leave at least one player box
   if (targetGroup && targetGroup.players && targetGroup.players.length > 1) {
     targetGroup.players.splice(pIdx, 1)
   }
@@ -228,7 +223,6 @@ const handleFlatPlayerRemoveKeydown = (event: KeyboardEvent, index: number) => {
   removeFlatPlayer(index)
 }
 
-// Initialize Preset Rules
 onMounted(() => {
   if (selectedPreset.value) {
     scoringType.value = selectedPreset.value.defaults.scoringType
@@ -239,7 +233,6 @@ onMounted(() => {
     useQuickFill.value = selectedPreset.value.defaults.useQuickFill
     quickFillAmount.value = selectedPreset.value.defaults.quickFillAmount
   } else {
-    // ACE Free Mode Baseline Defaults
     scoringType.value = 'individual'
     winCondition.value = 'highest_wins'
     totalRounds.value = 8
@@ -247,11 +240,8 @@ onMounted(() => {
   }
 })
 
-// Progressive Disclosure Visibility Helpers
 const showPointCaptureQuestion = computed(() => scoringType.value === 'group')
 const showSeatingQuestion = computed(() => scoringType.value === 'group' && pointCapture.value === 'individual_inputs')
-// FIX: Nested group cards now unlock immediately for ALL group scoring matches!
-// FIX: Only use nested group blocks if they explicitly choose Group + Individually Captured + Block Seating, OR if they choose Single Group Input (which defaults directly to block grouping).
 const useNestedGroupInputs = computed(() => {
   if (scoringType.value !== 'group') return false
 
@@ -263,7 +253,6 @@ const useNestedGroupInputs = computed(() => {
 })
 
 
-// Registry Validation Engine
 const isFormValid = computed(() => {
   if (!Number.isInteger(totalRounds.value) || totalRounds.value < 1) return false
   const playerCount = countEnteredPlayers()

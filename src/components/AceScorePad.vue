@@ -52,9 +52,6 @@ const compactNames = (names: string[]) => {
   }))
 }
 
-/**
- * Adapts your table rows dynamically based on the game's reporting configurations
- */
 const rowsToRender = computed(() => {
   if (config.value.reportingMode === 'individual_inputs') {
     const compactNameMap = compactNames(players.value.map(player => player.playerName))
@@ -70,12 +67,10 @@ const rowsToRender = computed(() => {
   } else {
     const teamsMap: Record<number, string[]> = {}
     players.value.forEach(p => {
-      // 1. Explicitly initialize the object key property line if missing
       if (!teamsMap[p.assignedTeamId]) {
         teamsMap[p.assignedTeamId] = []
       }
 
-      // 2. Extract to a guaranteed local reference constant variable to appease the compiler
       const targetTeamArray = teamsMap[p.assignedTeamId]
       if (targetTeamArray) {
         targetTeamArray.push(p.playerName)
@@ -164,21 +159,14 @@ const showFinalScores = () => {
   showCompletedWinner()
 }
 
-/**
- * Handles clearing or typing standard point values into individual inputs
- */
 const handleInputUpdate = (roundNum: number, targetKey: string, event: Event) => {
   const target = event.target as HTMLInputElement
   const val = target.value === '' ? null : parseInt(target.value, 10)
   sessionStore.updateCellScore(roundNum, targetKey, val)
 }
 
-// Local reactive error state track array
 const activeErrors = ref<string[]>([])
 
-/**
- * Validates the hot active column cells against your score pad constraints
- */
 const validateCurrentRound = (): boolean => {
   const errors: string[] = []
   const currentRoundNum = currentRoundIndex.value
@@ -186,7 +174,6 @@ const validateCurrentRound = (): boolean => {
 
   if (!activeRound) return false
 
-  // Gather all cell entries for the active column
   const activeScores = Object.values(activeRound.scores)
 
   // Swipe requires one of its preset winner markers; ACE remains score-rule agnostic.
@@ -197,7 +184,6 @@ const validateCurrentRound = (): boolean => {
     }
   }
 
-  // Constraint B Check: Verify every single row has a typed number value
   const hasEmptyCells = activeScores.some(score => score === null || score === undefined)
   if (hasEmptyCells) {
     errors.push('All scores must be entered')
@@ -207,14 +193,9 @@ const validateCurrentRound = (): boolean => {
   return errors.length === 0
 }
 
-/**
- * Increments the score column marker forward safely
- */
 const advanceToNextRound = () => {
-  // Fire validations. If errors exist, block execution and exit early
   if (!validateCurrentRound()) return
 
-  // Clear stale error states on successful validation sweeps
   activeErrors.value = []
 
   const wasCompleted = sessionStore.isCompleted
@@ -224,40 +205,27 @@ const advanceToNextRound = () => {
   }
 }
 
-/**
- * Winner Quick Fill Action: Enforces Rule #2 by clearing stale winner amounts
- * from all other rows in this column before assigning the new hand winner.
- */
 const triggerQuickFill = (targetKey: string) => {
   const amount = config.value.quickFillAmount
   const currentRoundNum = currentRoundIndex.value
 
-  // 1. Loop through all rows to find and remove any matching 0 or -10 points
   rowsToRender.value.forEach(row => {
     const currentScore = sessionStore.rounds.find(r => r.roundNumber === currentRoundNum)?.scores[row.key]
 
-    // Clear out any other player who currently has a quick-fill score token
     if (row.key !== targetKey && (currentScore === 0 || currentScore === -10)) {
       sessionStore.updateCellScore(currentRoundNum, row.key, null)
     }
   })
 
-  // 2. Drop the fresh quick-fill score into the selected winner's cell key
   sessionStore.updateCellScore(currentRoundNum, targetKey, amount)
 }
 
-/**
- * Dynamic Rules Toggle: Flips the quick fill preset value between -10 and 0,
- * and automatically converts all existing quick-fill scores across the matrix.
- */
 const toggleQuickFillValue = () => {
   const oldAmount = config.value.quickFillAmount
   const newAmount = oldAmount === -10 ? 0 : -10
 
-  // 1. Update the store's global configuration tracker parameter
   config.value.quickFillAmount = newAmount
 
-  // 2. Scan the entire scoring matrix to convert any old matching winner tokens
   sessionStore.rounds.forEach(round => {
     Object.keys(round.scores).forEach(key => {
       if (round.scores[key] === oldAmount) {

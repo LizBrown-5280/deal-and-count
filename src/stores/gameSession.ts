@@ -46,7 +46,6 @@ interface PersistedSessionEntry {
 
 export const useGameSessionStore = defineStore('gameSession', () => {
 
-  // --- STATE ANCHORS ---
   const isActive = ref<boolean>(false)
   const isCompleted = ref<boolean>(false)
   const startedAt = ref<number | null>(null)
@@ -69,25 +68,12 @@ export const useGameSessionStore = defineStore('gameSession', () => {
   const pendingPreviousSession = ref<{ mode: GameMode; id: string } | null>(null)
   const errorMessage = ref<string | null>(null)
 
-  // --- COMPUTED VALIDATORS ---
-
-  /**
-   * Rule #3 Guardian: Scans the table matrix deep arrays to evaluate
-   * if your mom has saved at least one actual round of scores.
-   */
   const hasScoresEntered = computed<boolean>(() => {
     return rounds.value.some(r =>
       Object.values(r.scores).some(val => val !== null && val !== undefined)
     )
   })
 
-  // --- ACTIONS & LIFECYCLE CONTROLLERS ---
-
- /**
- * Dynamic Database Sandbox Guard:
- * Generates an entirely unique local storage key name file for ANY game template.
- * Example outputs: 'swipe_game_history', 'canasta_game_history', 'ace-custom_game_history'
- */
 const getStorageKey = () => {
   const gameId = config.value.mode || 'ace-custom'
   return `${gameId}_game_history`
@@ -129,9 +115,6 @@ const getStorageKey = () => {
     )
   }
 
-  /**
-   * Restores an active session from local storage memory on app initialization
-   */
   const loadPersistedSession = (mode: GameMode = config.value.mode) => {
     try {
       const saved = localStorage.getItem(getActiveSessionKey(mode))
@@ -153,20 +136,14 @@ const getStorageKey = () => {
     }
   }
 
-  /**
-   * Database Retrieval Engine: Pulls a specific match profile key straight
-   * from local storage arrays to seamlessly reconstruct a live scoring board.
-   */
   const loadSessionById = (targetId: string, mode: ACEConfig['mode'] = config.value.mode) => {
     try {
       const rawHistory = localStorage.getItem(`${mode}_game_history`)
       const historyList = (rawHistory ? JSON.parse(rawHistory) : []) as PersistedSessionEntry[]
 
-      // Find the specific historical object match inside our saved timeline index logs array
       const matchedGame = historyList.find(game => game.id === targetId)
 
       if (matchedGame) {
-        // Hydrate our reactive state trackers completely with the recovered session cache data
         config.value = matchedGame.config || config.value
         players.value = matchedGame.players || []
         rounds.value = matchedGame.rounds || []
@@ -185,10 +162,6 @@ const getStorageKey = () => {
     }
   }
 
-  /**
-   * Universal Local Disk Persistence Writer:
-   * Saves the current active state to a safe temporary scratchpad slot.
-   */
   const saveActiveSessionToScratchpad = () => {
     if (!isActive.value) return
     localStorage.setItem(getActiveSessionKey(), JSON.stringify({
@@ -203,9 +176,6 @@ const getStorageKey = () => {
     }))
   }
 
-  /**
-   * Initializes a brand-new live match session with fixed time-tracking anchors
-   */
   const initializeSession = (setupConfig: ACEConfig, enteredNames: string[], structuredGroups?: Array<{ name: string; players: string[] }>) => {
     if (!isActive.value && players.value.length > 0 && startedAt.value && completedRounds.value > 0) {
       pendingPreviousSession.value = {
@@ -214,7 +184,6 @@ const getStorageKey = () => {
       }
     }
 
-    // Now cleanly initialize Game B
     config.value = { ...setupConfig }
     currentRoundIndex.value = 1
     completedRounds.value = 0
@@ -268,18 +237,13 @@ const getStorageKey = () => {
       return { roundNumber: i + 1, scores: initialScores }
     })
 
-    // Explicitly write the scratchpad backup for Game B immediately
     saveActiveSessionToScratchpad()
   }
 
-  /**
-   * Tracks individual input cell score changes explicitly
-   */
   const updateCellScore = (roundNum: number, targetKey: string, score: number | null) => {
     const targetRound = rounds.value.find(r => r.roundNumber === roundNum)
     if (targetRound) {
       targetRound.scores[targetKey] = score
-      // Explicitly write updates to scratchpad immediately on input changes
       saveActiveSessionToScratchpad()
     }
   }
@@ -367,10 +331,6 @@ const getStorageKey = () => {
       pendingPreviousSession.value = null
   }
 
-  /**
-   * Safe Session Closer: Logs active metrics to historical logs,
-   * then clears out active hot state memory blocks cleanly.
-   */
   const endCurrentSession = () => {
     try {
       const currentStorageKey = getStorageKey()
@@ -380,7 +340,6 @@ const getStorageKey = () => {
         const rawHistory = localStorage.getItem(currentStorageKey)
         let historyList = (rawHistory ? JSON.parse(rawHistory) : []) as PersistedSessionEntry[]
 
-        // Remove any stale copies of this unique timestamp
         historyList = historyList.filter(game => game.id !== gameTimestamp)
 
         const finalCalculatedScores: Record<string, number> = {}
@@ -407,7 +366,6 @@ const getStorageKey = () => {
         console.log('💾 Database: Active scorepad match logged successfully.')
       }
 
-      // Explicitly clear memory and erase the temporary active scratchpad key
       localStorage.removeItem(getActiveSessionKey())
       players.value = []
       rounds.value = []
@@ -431,7 +389,6 @@ const getStorageKey = () => {
     if (config.value.mode === mode) discardCurrentSession()
   }
 
-  // --- COMPUTED MATRIX CALCULATORS ---
   const individualTotals = computed<Record<string, number>>(() => {
     const totals: Record<string, number> = {}
     players.value.forEach(p => { totals[p.seatIndex.toString()] = 0 })
@@ -479,7 +436,6 @@ const getStorageKey = () => {
     scoreList.sort((a, b) => config.value.winCondition === 'lowest_wins' ? a.score - b.score : b.score - a.score)
     let currentRank = 1
     scoreList.forEach((item, index) => {
-      // FIX: Added optional chaining (?.) so it never errors on an undefined lookbehind
       if (index > 0 && item.score !== scoreList[index - 1]?.score) {
         currentRank = index + 1
       }
@@ -496,7 +452,6 @@ const getStorageKey = () => {
       const starterIndex = (r.roundNumber - 1) % totalPlayers
       const activePlayer = players.value[starterIndex]
 
-      // FIX: Ensure we only read seatIndex if activePlayer is strictly defined
       if (activePlayer) {
         dealerMap[r.roundNumber] = activePlayer.seatIndex
       } else {

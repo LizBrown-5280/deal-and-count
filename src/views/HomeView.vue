@@ -61,14 +61,12 @@ const activeGames = ref<CardGame[]>([
 ])
 
 const navigateToGame = (game: CardGame) => {
-  // If launching Swipe or ACE, route to our unified single-page view wrapper
   if (game.id === 'swipe' || game.id === 'ace-custom') {
     router.push({
       name: 'swipe-game',
       query: { mode: game.presetMode }
     })
   } else {
-    // Keep standalone routing for Canasta or other decoupled card sheets
     router.push({ name: game.routeName })
   }
 }
