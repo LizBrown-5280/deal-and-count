@@ -53,6 +53,29 @@ describe('game session lifecycle', () => {
     expect(localStorage.getItem('swipe_game_history')).toBeNull()
   })
 
+  it('removes a reopened untouched session from history when it is cancelled', () => {
+    const store = startSession()
+    const sessionId = store.startedAt?.toString()
+    localStorage.setItem('swipe_game_history', JSON.stringify([{
+      id: sessionId,
+      startedAt: store.startedAt,
+      config: swipeConfig,
+      players: store.players,
+      rounds: store.rounds,
+      currentRoundIndex: 1,
+      completedRounds: 0,
+      isActive: false,
+      isCompleted: false,
+      completedCleanly: false
+    }]))
+
+    store.loadSessionById(sessionId || '', 'swipe')
+    store.pauseCurrentSession()
+
+    expect(JSON.parse(localStorage.getItem('swipe_game_history') || '[]')).toHaveLength(0)
+    expect(localStorage.getItem('ace_active_session_swipe')).toBeNull()
+  })
+
   it('archives a played session when it is paused', () => {
     const store = startSession()
     completeFirstRound(store)

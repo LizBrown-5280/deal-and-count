@@ -320,15 +320,24 @@ const getStorageKey = () => {
   }
 
   const discardCurrentSession = () => {
-      localStorage.removeItem(getActiveSessionKey())
-      players.value = []
-      rounds.value = []
-      startedAt.value = null
-      completedRounds.value = 0
-      currentRoundIndex.value = 1
-      isActive.value = false
-      isCompleted.value = false
-      pendingPreviousSession.value = null
+    const sessionId = startedAt.value?.toString()
+    if (sessionId) {
+      const historyKey = getStorageKey()
+      const history = JSON.parse(localStorage.getItem(historyKey) || '[]') as Array<{ id: string }>
+      const remainingHistory = history.filter(game => game.id !== sessionId)
+      if (remainingHistory.length === 0) localStorage.removeItem(historyKey)
+      else localStorage.setItem(historyKey, JSON.stringify(remainingHistory))
+    }
+
+    localStorage.removeItem(getActiveSessionKey())
+    players.value = []
+    rounds.value = []
+    startedAt.value = null
+    completedRounds.value = 0
+    currentRoundIndex.value = 1
+    isActive.value = false
+    isCompleted.value = false
+    pendingPreviousSession.value = null
   }
 
   const endCurrentSession = () => {
