@@ -8,6 +8,7 @@ import { gameModeLabel, getSessionStatus, sessionStatusLabel, type GameMode, typ
 // FIX: Declare the required mode parameter prop so targetKey compiles accurately!
 const props = defineProps<{
   mode: GameMode
+  historyRetentionDays: number
 }>()
 
 interface SessionHistoryEntry {
@@ -127,7 +128,7 @@ const storedSessions = computed(() => {
     <div class="bg-slate-800/90 border border-slate-700/60 rounded-2xl p-5 shadow-xl">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-sm font-black tracking-wider text-slate-300 uppercase">Scoring Pages</h2>
-        <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Archived (90 days)</span>
+        <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Archived ({{ props.historyRetentionDays }} days)</span>
       </div>
 
       <p class="text-slate-400 text-xs leading-relaxed mb-5">

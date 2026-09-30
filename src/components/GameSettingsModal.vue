@@ -34,6 +34,7 @@ defineEmits<{ (e: 'close'): void }>()
           <label class="block text-xs font-black tracking-wider text-slate-400 uppercase">Keep History For</label>
           <select
             v-model.number="settings.historyRetentionDays"
+            autocomplete="off"
             class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white font-bold focus:outline-none focus:border-blue-500 appearance-none cursor-pointer"
           >
             <option :value="30">30 Days</option>
@@ -51,6 +52,10 @@ defineEmits<{ (e: 'close'): void }>()
           <input
             id="tips-toggle"
             type="checkbox"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
             v-model="settings.showScoringTips"
             class="w-5 h-5 accent-blue-500 rounded border-slate-700 bg-slate-900 cursor-pointer"
           />
@@ -61,11 +66,11 @@ defineEmits<{ (e: 'close'): void }>()
           <span class="block text-xs font-black tracking-wider text-slate-400 uppercase">Total Column Placement</span>
           <div class="grid grid-cols-2 gap-3">
             <label class="flex items-center space-x-3 bg-slate-900/30 border border-slate-700/60 p-3 rounded-xl cursor-pointer select-none active:bg-slate-700/20">
-              <input type="radio" value="end" v-model="settings.totalColumnPlacement" class="w-4 h-4 accent-blue-500" />
+              <input type="radio" value="end" v-model="settings.totalColumnPlacement" autocomplete="off" class="w-4 h-4 accent-blue-500" />
               <span class="font-bold text-xs text-slate-200">At End</span>
             </label>
             <label class="flex items-center space-x-3 bg-slate-900/30 border border-slate-700/60 p-3 rounded-xl cursor-pointer select-none active:bg-slate-700/20">
-              <input type="radio" value="rightOfPlayers" v-model="settings.totalColumnPlacement" class="w-4 h-4 accent-blue-500" />
+              <input type="radio" value="rightOfPlayers" v-model="settings.totalColumnPlacement" autocomplete="off" class="w-4 h-4 accent-blue-500" />
               <span class="font-bold text-xs text-slate-200">Right of Players</span>
             </label>
           </div>

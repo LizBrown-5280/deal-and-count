@@ -31,6 +31,8 @@ const previousScoreMode = ref<'blank' | 'median'>('blank')
 const groupIndex = ref<number | null>(null)
 const errorMessage = ref('')
 
+const capitalizeName = (value: string) => value.replace(/(^|\s|-)[a-z]/g, match => match.toUpperCase())
+
 const afterOptions = computed(() => props.players)
 
 const close = () => {
@@ -83,12 +85,12 @@ const submit = () => {
         <div class="mt-5 space-y-4">
           <label class="block space-y-1.5">
             <span class="text-xs font-black uppercase tracking-wider text-slate-400">Player name</span>
-            <input v-model="playerName" autofocus type="text" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm font-bold text-white outline-none focus:border-teal-500" placeholder="Enter a name" @keyup.enter="submit" />
+            <input v-model="playerName" autofocus type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="playerName = capitalizeName(playerName)" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm font-bold text-white outline-none focus:border-teal-500" placeholder="Enter a name" @keyup.enter="submit" />
           </label>
 
           <label v-if="!isGroupMode" class="block space-y-1.5">
             <span class="text-xs font-black uppercase tracking-wider text-slate-400">Add after</span>
-            <select v-model="afterSeatIndex" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm font-bold text-white outline-none focus:border-teal-500">
+            <select v-model="afterSeatIndex" autocomplete="off" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm font-bold text-white outline-none focus:border-teal-500">
               <option :value="null">Last player</option>
               <option v-for="player in afterOptions" :key="player.seatIndex" :value="player.seatIndex">{{ player.playerName }}</option>
             </select>
@@ -96,7 +98,7 @@ const submit = () => {
 
           <label v-if="isGroupMode" class="block space-y-1.5">
             <span class="text-xs font-black uppercase tracking-wider text-slate-400">Add to group</span>
-            <select v-model="groupIndex" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm font-bold text-white outline-none focus:border-teal-500">
+            <select v-model="groupIndex" autocomplete="off" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm font-bold text-white outline-none focus:border-teal-500">
               <option :value="null">Choose a group</option>
               <option v-for="(groupName, index) in groupNames" :key="groupName" :value="index">{{ groupName }}</option>
             </select>
@@ -104,13 +106,13 @@ const submit = () => {
 
           <label class="flex items-center justify-between gap-4 rounded-xl border border-slate-700 bg-slate-900/60 px-3 py-3 text-xs font-bold text-slate-200">
             <span>Playing this round?</span>
-            <input v-model="joinCurrentRound" type="checkbox" class="h-4 w-4 accent-teal-500" />
+            <input v-model="joinCurrentRound" type="checkbox" autocomplete="off" class="h-4 w-4 accent-teal-500" />
           </label>
 
           <fieldset v-if="!isGroupMode" class="rounded-xl border border-slate-700 bg-slate-900/40 px-3 py-2">
             <legend class="px-1 text-xs font-black uppercase tracking-wider text-slate-400">Previous scores</legend>
-            <label class="flex items-center gap-2 py-1 text-xs font-bold text-slate-200"><input v-model="previousScoreMode" type="radio" value="blank" class="accent-teal-500" /> Leave blank</label>
-            <label class="flex items-center gap-2 py-1 text-xs font-bold text-slate-200"><input v-model="previousScoreMode" type="radio" value="median" class="accent-teal-500" /> Fill with median</label>
+            <label class="flex items-center gap-2 py-1 text-xs font-bold text-slate-200"><input v-model="previousScoreMode" type="radio" value="blank" autocomplete="off" class="accent-teal-500" /> Leave blank</label>
+            <label class="flex items-center gap-2 py-1 text-xs font-bold text-slate-200"><input v-model="previousScoreMode" type="radio" value="median" autocomplete="off" class="accent-teal-500" /> Fill with median</label>
           </fieldset>
         </div>
 

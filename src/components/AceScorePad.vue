@@ -31,14 +31,37 @@ const isLastRound = computed(() => currentRoundIndex.value === config.value.tota
 const isWinnerOverlayVisible = ref(false)
 const isAddPlayerModalVisible = ref(false)
 
+const compactNames = (names: string[]) => {
+  const baseCounts = new Map<string, number>()
+  names.forEach(name => {
+    const base = name.trim().slice(0, 4).toLowerCase()
+    baseCounts.set(base, (baseCounts.get(base) || 0) + 1)
+  })
+
+  return new Map(names.map(name => {
+    const trimmedName = name.trim()
+    const base = trimmedName.slice(0, 4)
+    if ((baseCounts.get(base.toLowerCase()) || 0) < 2) {
+      return [name, trimmedName.length > 4 ? base : trimmedName]
+    }
+
+    const nameParts = trimmedName.split(/\s+/)
+    const lastName = nameParts.length > 1 ? nameParts[nameParts.length - 1]?.replace(/[^a-zA-Z0-9]/g, '') : ''
+    const suffix = lastName?.charAt(0).toUpperCase() || trimmedName.replace(/[^a-zA-Z0-9]/g, '').slice(-1).toUpperCase()
+    return [name, `${base}...${suffix}`]
+  }))
+}
+
 /**
  * Adapts your table rows dynamically based on the game's reporting configurations
  */
 const rowsToRender = computed(() => {
   if (config.value.reportingMode === 'individual_inputs') {
+    const compactNameMap = compactNames(players.value.map(player => player.playerName))
     return players.value.map(p => ({
       key: p.seatIndex.toString(),
       displayName: p.playerName,
+      compactDisplayName: compactNameMap.get(p.playerName) || p.playerName,
       isGroupRow: false,
       rank: playerPlacements.value[p.seatIndex.toString()] || '—',
       totalScore: individualTotals.value[p.seatIndex.toString()] || 0,
@@ -62,10 +85,12 @@ const rowsToRender = computed(() => {
     return Object.keys(teamsMap).map(teamIdStr => {
       const teamId = parseInt(teamIdStr, 10)
       const playerList = teamsMap[teamId] || [] // FIX: Fallback to safe array
+      const compactNameMap = compactNames(playerList)
 
       return {
         key: `team_${teamId}`,
         displayName: `Team ${teamId}: ${playerList.join(' & ')}`,
+        compactDisplayName: `Team ${teamId}: ${playerList.map(name => compactNameMap.get(name) || name).join(' & ')}`,
         isGroupRow: true,
         rank: '—',
         totalScore: teamTotals.value[teamId] || 0,
@@ -292,16 +317,16 @@ const toggleQuickFillValue = () => {
             <span class="text-slate-500 font-normal">🔄</span>
           </button>
         </div>
-        <div class="flex gap-2 overflow-x-auto pb-1">
+        <div class="grid grid-cols-2 gap-2 sm:flex sm:overflow-x-auto pb-1">
 
           <button
             v-for="row in rowsToRender"
             :key="row.key"
             @click="triggerQuickFill(row.key)"
-            class="flex-shrink-0 bg-slate-800 border border-slate-600/70 hover:border-teal-500 rounded-xl px-4 py-2 text-xs font-black text-slate-200 active:scale-95 transition-all shadow flex items-center space-x-1.5 cursor-pointer"
+            class="min-w-0 bg-slate-800 border border-slate-600/70 hover:border-teal-500 rounded-xl px-3 py-2 text-xs font-black text-slate-200 active:scale-95 transition-all shadow flex items-center space-x-1.5 cursor-pointer sm:flex-shrink-0 sm:px-4"
           >
             <span>👑</span>
-            <span class="truncate max-w-[120px]">{{ row.displayName }}</span>
+            <span class="truncate">{{ row.compactDisplayName }}</span>
           </button>
         </div>
       </div>
@@ -357,7 +382,7 @@ const toggleQuickFillValue = () => {
 
                   <div class="flex items-center justify-between space-x-2 min-w-0 pl-1">
                     <span class="font-black text-sm text-slate-100 truncate tracking-wide">
-                      {{ row.displayName }}
+                      {{ row.compactDisplayName }}
                     </span>
                   </div>
 
@@ -389,6 +414,10 @@ const toggleQuickFillValue = () => {
                     type="number"
                     pattern="[0-9]*"
                     inputmode="numeric"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
                     :value="r.scores[row.key]"
                     @input="handleInputUpdate(r.roundNumber, row.key, $event)"
                     placeholder="—"

@@ -144,6 +144,7 @@ const handleExitToMainMenu = () => {
     <div v-if="currentStep === 'sessions'" class="flex-1 flex flex-col justify-center py-8 max-w-md mx-auto w-full px-4">
       <SessionsPanel
         :mode="mode"
+        :history-retention-days="settingsStore.settings.historyRetentionDays"
         @loadSession="handleResumeSession"
         @startNew="handleStartNewSession"
         @deleteAll="handleDeleteAllSessions"

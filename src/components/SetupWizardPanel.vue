@@ -80,6 +80,23 @@ const maxPlayersValidationMessage = ref('')
 const roundsValidationMessage = ref('')
 const playerValidationMessage = ref('')
 
+const capitalizeName = (value: string) => value.replace(/(^|\s|-)[a-z]/g, match => match.toUpperCase())
+
+const capitalizeFlatPlayer = (index: number) => {
+  const name = flatPlayers.value[index]
+  if (name !== undefined) flatPlayers.value[index] = capitalizeName(name)
+}
+
+const capitalizeGroupName = (groupIndex: number) => {
+  const group = groupEntries.value[groupIndex]
+  if (group) group.name = capitalizeName(group.name)
+}
+
+const capitalizeGroupedPlayer = (groupIndex: number, playerIndex: number) => {
+  const group = groupEntries.value[groupIndex]
+  if (group?.players[playerIndex] !== undefined) group.players[playerIndex] = capitalizeName(group.players[playerIndex])
+}
+
 // Seating List Tracks
 const flatPlayers = ref<string[]>(['', ''])
 const groupEntries = ref<GroupEntry[]>([
@@ -358,6 +375,10 @@ const handleSubmit = () => {
             min="2"
             step="1"
             inputmode="numeric"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
             @change="updateGroupCount"
             class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-purple-500"
           />
@@ -401,6 +422,10 @@ const handleSubmit = () => {
               min="1"
               step="1"
               inputmode="numeric"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
               @change="setRounds"
               class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-purple-500"
             />
@@ -416,6 +441,10 @@ const handleSubmit = () => {
               min="2"
               step="1"
               inputmode="numeric"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
               @change="updateMaxPlayers"
               placeholder="No limit"
               class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-purple-500 placeholder-slate-600"
@@ -467,12 +496,12 @@ const handleSubmit = () => {
             <div class="flex justify-between items-center border-b border-slate-700/40 pb-1.5">
               <div class="flex items-center space-x-1.5 w-full">
                 <span class="text-xs text-purple-400/80">📋</span>
-                <input v-model="group.name" class="bg-transparent text-xs font-black text-purple-400 uppercase tracking-wide focus:outline-none w-full border-b border-transparent focus:border-purple-500/40" />
+                <input v-model="group.name" type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeGroupName(gIdx)" class="bg-transparent text-xs font-black text-purple-400 uppercase tracking-wide focus:outline-none w-full border-b border-transparent focus:border-purple-500/40" />
               </div>
             </div>
 
             <div v-for="(_, pIdx) in group.players" :key="pIdx" class="flex items-center space-x-2">
-              <input v-model="group.players[pIdx]" type="text" placeholder="Player Name" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none placeholder-slate-600 font-bold" />
+              <input v-model="group.players[pIdx]" type="text" placeholder="Player Name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeGroupedPlayer(gIdx, pIdx)" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none placeholder-slate-600 font-bold" />
               <button v-if="group.players.length > 1" type="button" @click="removePlayerFromGroup(gIdx, pIdx)" class="text-slate-500 hover:text-rose-400 text-xs px-1">✕</button>
             </div>
 
@@ -489,7 +518,7 @@ const handleSubmit = () => {
           </div>
           <div v-for="(_, index) in flatPlayers" :key="index" class="flex items-center space-x-2">
             <span class="text-xs font-mono text-slate-500 font-bold w-16 shrink-0 whitespace-nowrap pl-1">Player {{ index + 1 }}</span>
-            <input v-model="flatPlayers[index]" type="text" placeholder="Player Name" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none placeholder-slate-600" />
+            <input v-model="flatPlayers[index]" type="text" placeholder="Player Name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeFlatPlayer(index)" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none placeholder-slate-600" />
             <button v-if="flatPlayers.length > 2" type="button" @click="removePlayerSlot(index)" class="text-slate-500 hover:text-rose-400 text-xs px-1">✕</button>
           </div>
         </div>
