@@ -3,10 +3,17 @@ import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useGameSessionStore } from '@/stores/gameSession'
 import { useSwipeSettingsStore } from '@/stores/swipeSettings'
+import GameWinnerPanel from '@/components/GameWinnerPanel.vue'
+import ConfirmationModal from '@/components/ConfirmationModal.vue'
 
 
 const emit = defineEmits<{
   (e: 'quit'): void
+  (e: 'finish'): void
+}>()
+
+const props = defineProps<{
+  readOnly?: boolean
 }>()
 
 
@@ -15,6 +22,10 @@ const settingsStore = useSwipeSettingsStore()
 
 const { players, rounds, config, playerPlacements, individualTotals, teamTotals, starterTrackingByRound, currentRoundIndex } = storeToRefs(sessionStore)
 const { settings } = storeToRefs(settingsStore)
+const isWinnerPanelVisible = ref(false)
+const isEndGameConfirmationVisible = ref(false)
+const isCompletionNoticeVisible = ref(false)
+const isFirstRound = computed(() => currentRoundIndex.value === 1)
 
 /**
  * Adapts your table rows dynamically based on the game's reporting configurations
@@ -59,6 +70,35 @@ const rowsToRender = computed(() => {
     })
   }
 })
+
+const standings = computed(() => {
+  return [...rowsToRender.value]
+    .sort((first, second) => config.value.winCondition === 'lowest_wins'
+      ? first.totalScore - second.totalScore
+      : second.totalScore - first.totalScore)
+    .slice(0, 2)
+})
+
+const showWinnerPanel = () => {
+  if (standings.value.length === 0) return
+
+  sessionStore.isCompleted = true
+  sessionStore.persistCurrentSession()
+  isWinnerPanelVisible.value = true
+}
+
+const requestEndGame = () => {
+  if (standings.value.length > 0) isEndGameConfirmationVisible.value = true
+}
+
+const confirmEndGame = (choice: 'confirm' | 'cancel') => {
+  if (choice === 'confirm') showWinnerPanel()
+}
+
+const finishGame = () => {
+  sessionStore.endCurrentSession()
+  emit('finish')
+}
 
 /**
  * Handles clearing or typing standard point values into individual inputs
@@ -116,7 +156,7 @@ const advanceToNextRound = () => {
   const wasCompleted = sessionStore.isCompleted
   sessionStore.completeCurrentRound()
   if (!wasCompleted && sessionStore.isCompleted) {
-    alert('Match completed! Check the final totals to declare the winner.')
+    isCompletionNoticeVisible.value = true
   }
 }
 
@@ -169,9 +209,31 @@ const toggleQuickFillValue = () => {
 
 <template>
   <div class="flex-1 flex flex-col justify-between select-none">
+    <ConfirmationModal
+      v-model="isEndGameConfirmationVisible"
+      title="End this score page?"
+      message="This score page will be marked complete and will no longer be editable."
+      confirm-label="End Game"
+      @choice="confirmEndGame"
+    />
+    <ConfirmationModal
+      v-model="isCompletionNoticeVisible"
+      title="Score page complete"
+      message="All configured rounds are complete. Review the final standings when you are ready."
+      confirm-label="View Results"
+      cancel-label="Stay Here"
+      @choice="(choice) => choice === 'confirm' && showWinnerPanel()"
+    />
+    <GameWinnerPanel
+      v-if="isWinnerPanelVisible && standings[0]"
+      :winner="standings[0]"
+      :second-place="standings[1]"
+      @finish="finishGame"
+    />
 
-    <!-- 👑 Winner Quick Fill Row (Only unfolds if active mode config allows it) -->
-    <section v-if="config.useQuickFill" class="score-quickfill w-full bg-slate-800/40 border-b border-slate-700/30 px-4 py-3">
+    <template v-else>
+      <!-- 👑 Winner Quick Fill Row (Only unfolds if active mode config allows it) -->
+      <section v-if="config.useQuickFill && !props.readOnly" class="score-quickfill w-full bg-slate-800/40 border-b border-slate-700/30 px-4 py-3">
       <div class="max-w-xl mx-auto">
          <div class="flex items-center space-x-3 mb-2">
           <span class="text-[10px] font-black tracking-wider text-slate-400 uppercase">
@@ -200,10 +262,10 @@ const toggleQuickFillValue = () => {
           </button>
         </div>
       </div>
-    </section>
+      </section>
 
-    <!-- Dynamic Score Board Grid Wrapper -->
-    <main class="score-board-main w-full max-w-4xl mx-auto p-4 flex flex-col justify-between flex-1">
+      <!-- Dynamic Score Board Grid Wrapper -->
+      <main class="score-board-main w-full max-w-4xl mx-auto p-4 flex flex-col justify-between flex-1">
       <div class="w-full bg-slate-800/90 border border-slate-700/60 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
         <div class="overflow-x-auto w-full relative">
           <table class="score-table w-full text-left border-collapse table-fixed min-w-[600px]">
@@ -246,7 +308,7 @@ const toggleQuickFillValue = () => {
 
                   <!-- Blue Left-Edge Vertical Marker Strip -->
                   <div
-                    v-if="starterTrackingByRound[currentRoundIndex] === row.seatIndex"
+                    v-if="!props.readOnly && starterTrackingByRound[currentRoundIndex] === row.seatIndex"
                     class="absolute left-0 top-1 bottom-1 w-1 bg-gradient-to-b from-blue-400 to-indigo-500 rounded-r shadow shadow-blue-500/50"
                   ></div>
 
@@ -258,7 +320,7 @@ const toggleQuickFillValue = () => {
 
                   <!-- ⏱️ The Pulsing Round Starter Capsule Token -->
                   <span
-                    v-if="starterTrackingByRound[currentRoundIndex] === row.seatIndex"
+                    v-if="!props.readOnly && starterTrackingByRound[currentRoundIndex] === row.seatIndex"
                     class="text-[9px] font-black text-blue-400 uppercase tracking-widest bg-blue-950/40 px-1.5 py-0.5 rounded border border-blue-500/20 mr-1 animate-pulse flex-shrink-0"
                   >
                     START
@@ -287,10 +349,10 @@ const toggleQuickFillValue = () => {
                     :value="r.scores[row.key]"
                     @input="handleInputUpdate(r.roundNumber, row.key, $event)"
                     placeholder="—"
-                    :disabled="r.roundNumber > currentRoundIndex"
+                    :disabled="props.readOnly || r.roundNumber > currentRoundIndex"
                     :class="[
                       'w-full bg-transparent text-center font-bold text-sm text-white focus:outline-none placeholder-slate-700 select-all',
-                      r.roundNumber > currentRoundIndex ? 'cursor-not-allowed text-slate-600' : ''
+                      props.readOnly || r.roundNumber > currentRoundIndex ? 'cursor-not-allowed text-slate-600' : ''
                     ]"
                   />
 
@@ -314,31 +376,54 @@ const toggleQuickFillValue = () => {
         </div>
 
         <!-- Footer Score Controls Toolbar -->
-        <div class="bg-slate-900/80 px-4 py-4 border-t border-slate-700/50 flex items-center justify-between gap-4">
+        <div class="bg-slate-900/80 px-4 py-4 border-t border-slate-700/50 flex flex-wrap items-center justify-between gap-3">
           <p class="text-xs text-slate-400 font-medium">
-            Active: <span class="text-white font-bold">Round {{ currentRoundIndex }}</span> of {{ config.totalRounds }}
+            <template v-if="props.readOnly">
+              Completed game
+            </template>
+            <template v-else>
+              <span class="text-white font-bold">Round {{ currentRoundIndex }}</span> of {{ config.totalRounds }}
+            </template>
           </p>
 
+          <div v-if="!props.readOnly" class="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              @click="isFirstRound ? emit('quit') : requestEndGame"
+              :class="isFirstRound
+                ? 'rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 shadow-lg transition-all hover:border-slate-500 hover:bg-slate-700 active:scale-95 cursor-pointer'
+                : 'rounded-xl border border-rose-500/50 bg-rose-950/40 px-4 py-3 text-xs font-black uppercase tracking-wider text-rose-300 shadow-lg transition-all hover:border-rose-400 hover:bg-rose-900/60 active:scale-95 cursor-pointer'"
+            >
+              {{ isFirstRound ? 'Cancel Game' : 'End Game' }}
+            </button>
+            <button
+              type="button"
+              @click="emit('quit')"
+              class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 shadow-lg transition-all hover:border-slate-500 hover:bg-slate-700 active:scale-95 cursor-pointer"
+            >
+              Pause Game
+            </button>
+            <button
+              @click="advanceToNextRound"
+              type="button"
+              class="bg-gradient-to-r from-teal-500 to-emerald-600 text-white font-black text-xs py-3 px-6 rounded-xl shadow-lg active:scale-95 transition-all uppercase tracking-wider cursor-pointer"
+            >
+              Next Round ➔
+            </button>
+          </div>
           <button
-            @click="advanceToNextRound"
+            v-else
             type="button"
-            class="bg-gradient-to-r from-teal-500 to-emerald-600 text-white font-black text-xs py-3 px-6 rounded-xl shadow-lg active:scale-95 transition-all uppercase tracking-wider cursor-pointer"
+            @click="emit('quit')"
+            class="rounded-xl bg-slate-700 px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-lg transition-all hover:bg-slate-600 active:scale-95 cursor-pointer"
           >
-            Next Round ➔
+            Back to Sessions
           </button>
         </div>
       </div>
 
-      <!-- Emergency soft quit link back to manager -->
-      <div class="mt-6 text-center">
-        <button
-          @click="emit('quit')"
-          class="text-xs font-black tracking-widest text-slate-500 hover:text-rose-400 transition-colors uppercase cursor-pointer"
-        >
-          🛑 Quit Game
-        </button>
-      </div>
-    </main>
+      </main>
+    </template>
 
   </div>
 </template>
@@ -395,6 +480,7 @@ input::-webkit-inner-spin-button {
   margin: 0;
 }
 input[type=number] {
+  appearance: textfield;
   -moz-appearance: textfield;
 }
 

@@ -1,15 +1,15 @@
 ---
 id: "feat-landscape-ability-2026-09-28"
-status: "in-progress"
+status: "done"
 priority: "low"
 assignee: null
 epic: null
 dueDate: null
 created: "2026-09-28T15:39:10.475Z"
-modified: "2026-09-29T01:04:59.000Z"
-completedAt: null
+modified: "2026-09-30T16:44:19.955Z"
+completedAt: "2026-09-30T16:44:19.955Z"
 labels: []
-order: "a0"
+order: "a2"
 ---
 # Feat: Landscape ability
 

@@ -1,4 +1,4 @@
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { activeSessionStorageKey, getSessionStatus, type GameMode } from '@/types/gameSession'
 
@@ -27,6 +27,21 @@ export interface PlayerSeat {
 export interface RoundRow {
   roundNumber: number
   scores: Record<string, number | null>
+}
+
+interface PersistedSessionEntry {
+  id: string
+  status?: string
+  isCompleted?: boolean
+  isActive?: boolean
+  startedAt?: number
+  config?: ACEConfig
+  players?: PlayerSeat[]
+  rounds?: RoundRow[]
+  currentRoundIndex?: number
+  completedRounds?: number
+  finalScores?: Record<string, number>
+  completedCleanly?: boolean
 }
 
 export const useGameSessionStore = defineStore('gameSession', () => {
@@ -144,10 +159,10 @@ const getStorageKey = () => {
   const loadSessionById = (targetId: string, mode: ACEConfig['mode'] = config.value.mode) => {
     try {
       const rawHistory = localStorage.getItem(`${mode}_game_history`)
-      const historyList = rawHistory ? JSON.parse(rawHistory) : []
+      const historyList = (rawHistory ? JSON.parse(rawHistory) : []) as PersistedSessionEntry[]
 
       // Find the specific historical object match inside our saved timeline index logs array
-      const matchedGame = historyList.find((game: any) => game.id === targetId)
+      const matchedGame = historyList.find(game => game.id === targetId)
 
       if (matchedGame) {
         // Hydrate our reactive state trackers completely with the recovered session cache data
@@ -156,11 +171,11 @@ const getStorageKey = () => {
         rounds.value = matchedGame.rounds || []
         currentRoundIndex.value = matchedGame.currentRoundIndex || 1
         completedRounds.value = matchedGame.completedRounds || Math.max(0, currentRoundIndex.value - 1)
-        isActive.value = true
+        isActive.value = !matchedGame.isCompleted
         isCompleted.value = matchedGame.isCompleted ?? false
         startedAt.value = matchedGame.startedAt || Date.now()
 
-        saveActiveSessionToScratchpad()
+        if (isActive.value) saveActiveSessionToScratchpad()
 
         console.log(`💾 Pinia Database: Successfully recovered session timeline ID: ${targetId}`)
       }
@@ -190,7 +205,7 @@ const getStorageKey = () => {
   /**
    * Initializes a brand-new live match session with fixed time-tracking anchors
    */
-  const initializeSession = (setupConfig: ACEConfig, enteredNames: string[], structuredGroups?: any[]) => {
+  const initializeSession = (setupConfig: ACEConfig, enteredNames: string[], structuredGroups?: Array<{ name: string; players: string[] }>) => {
     if (!isActive.value && players.value.length > 0 && startedAt.value && completedRounds.value > 0) {
       pendingPreviousSession.value = {
         mode: config.value.mode,
@@ -329,10 +344,10 @@ const getStorageKey = () => {
 
       if (players.value.length > 0 && (completedRounds.value > 0 || isCompleted.value)) {
         const rawHistory = localStorage.getItem(currentStorageKey)
-        let historyList = rawHistory ? JSON.parse(rawHistory) : []
+        let historyList = (rawHistory ? JSON.parse(rawHistory) : []) as PersistedSessionEntry[]
 
         // Remove any stale copies of this unique timestamp
-        historyList = historyList.filter((game: any) => game.id !== gameTimestamp)
+        historyList = historyList.filter(game => game.id !== gameTimestamp)
 
         const finalCalculatedScores: Record<string, number> = {}
         players.value.forEach(p => {

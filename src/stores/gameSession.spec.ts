@@ -66,6 +66,43 @@ describe('game session lifecycle', () => {
     expect(history[0].completedCleanly).toBe(false)
   })
 
+  it('archives an early-ended session as completed before all rounds are played', () => {
+    const store = startSession()
+    store.updateCellScore(1, '1', -10)
+    store.updateCellScore(1, '2', 5)
+    store.completedRounds = 1
+    store.currentRoundIndex = 2
+    store.isCompleted = true
+
+    store.endCurrentSession()
+
+    const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
+    expect(history).toHaveLength(1)
+    expect(history[0].completedRounds).toBe(1)
+    expect(history[0].isCompleted).toBe(true)
+    expect(history[0].completedCleanly).toBe(true)
+    expect(history[0].isActive).toBe(false)
+    expect(store.players).toHaveLength(0)
+    expect(localStorage.getItem('ace_active_session_swipe')).toBeNull()
+  })
+
+  it('loads a completed session as inactive for read-only viewing', () => {
+    const store = startSession()
+    store.updateCellScore(1, '1', -10)
+    store.updateCellScore(1, '2', 5)
+    store.completedRounds = 1
+    store.currentRoundIndex = 2
+    store.isCompleted = true
+    store.endCurrentSession()
+
+    const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
+    store.loadSessionById(history[0].id, 'swipe')
+
+    expect(store.isCompleted).toBe(true)
+    expect(store.isActive).toBe(false)
+    expect(localStorage.getItem('ace_active_session_swipe')).toBeNull()
+  })
+
   it('resumes a paused session and saves later score edits', () => {
     const store = startSession()
     completeFirstRound(store)

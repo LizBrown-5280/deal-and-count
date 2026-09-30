@@ -6,12 +6,16 @@ assignee: null
 epic: null
 dueDate: null
 created: "2026-09-28T16:38:38.239Z"
-modified: "2026-09-28T16:39:08.640Z"
+modified: "2026-09-30T16:52:47.767Z"
 completedAt: null
 labels: []
 order: "a5"
 ---
 # Feat: End of Game
+
+I'd like a new winner's component that will show the winner in some glorious fashion.   We'll need a new component that will use the v-if condition already built into the scoring sheet to show it. Let's make these changes:
+
+- the current 
 
 When on the last round of any game, the "next round" button needs to change to "End Game" or something catchy. This button will open a new component that will do some flashy display with the winner(s) name(s). And the game should be marked as completed.
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useGameSessionStore } from '@/stores/gameSession'
 
@@ -10,6 +10,8 @@ import SetupWizardPanel from '@/components/SetupWizardPanel.vue'
 import GameHeader from '@/components/GameHeader.vue'
 import GameSettingsModal from '@/components/GameSettingsModal.vue'
 import AceScorePad from '@/components/AceScorePad.vue'
+import ConfirmationModal from '@/components/ConfirmationModal.vue'
+import type { ACEConfig } from '@/stores/gameSession'
 import { useSwipeSettingsStore } from '@/stores/swipeSettings'
 
 const settingsStore = useSwipeSettingsStore()
@@ -17,8 +19,15 @@ const route = useRoute()
 const router = useRouter()
 const sessionStore = useGameSessionStore()
 
+interface SetupGroup {
+  id: string
+  name: string
+  players: string[]
+}
+
 // Settings Modal State
 const isSettingsModalOpen = ref(false)
+const isDeleteConfirmationVisible = ref(false)
 
 // Top-level panel navigation steps coordinator state
 // Steps: 'sessions' | 'setup' | 'scorepad'
@@ -72,7 +81,11 @@ const handleStartNewSession = () => {
 }
 
 const handleQuitSession = () => {
-  sessionStore.pauseCurrentSession()
+  if (!sessionStore.isCompleted) sessionStore.pauseCurrentSession()
+  currentStep.value = 'sessions'
+}
+
+const handleFinishSession = () => {
   currentStep.value = 'sessions'
 }
 
@@ -80,19 +93,20 @@ const handleQuitSession = () => {
  * Triggers a full disk purge of all active and archived card matches
  */
 const handleDeleteAllSessions = () => {
-  if (confirm('Are you absolutely sure you want to permanently delete all in-progress matches and historical records? This cannot be undone.')) {
-    // 1. Wipe the hot active memory cache inside our main Pinia store
-    sessionStore.deleteAllSessions(mode.value)
+  isDeleteConfirmationVisible.value = true
+}
 
-    // Gentle console verification tracking notice
-    console.log('🗑️ ACE Database: Local disk arrays purged successfully.')
-  }
+const handleDeleteConfirmation = (choice: 'confirm' | 'cancel') => {
+  if (choice !== 'confirm') return
+
+  sessionStore.deleteAllSessions(mode.value)
+  console.log('🗑️ ACE Database: Local disk arrays purged successfully.')
 }
 
 /**
  * Receives the clean configuration payload from the Setup Wizard Panel
  */
-const handleSetupComplete = (payload: { config: any; playerNames: string[]; structuredGroups?: any[] }) => {
+const handleSetupComplete = (payload: { config: ACEConfig; playerNames: string[]; structuredGroups?: SetupGroup[] }) => {
   // Fire initialization matrices straight into Pinia with grouping contexts intact!
   sessionStore.initializeSession(payload.config, payload.playerNames, payload.structuredGroups)
   currentStep.value = 'scorepad'
@@ -110,6 +124,13 @@ const handleExitToMainMenu = () => {
 
 <template>
   <div class="min-h-screen bg-slate-900 text-slate-100 flex flex-col antialiased select-none">
+    <ConfirmationModal
+      v-model="isDeleteConfirmationVisible"
+      title="Delete stored sessions?"
+      message="All stored sessions for this score pad will be permanently deleted."
+      confirm-label="Delete All"
+      @choice="handleDeleteConfirmation"
+    />
 
         <!-- Unified Top Navigation Header Hook -->
     <GameHeader
@@ -143,7 +164,9 @@ const handleExitToMainMenu = () => {
     <!-- STEP 3: Hot Live High-Contrast Point Scoring Grid Ledger -->
     <div v-if="currentStep === 'scorepad'" class="flex-1 flex flex-col w-full">
       <AceScorePad
+        :read-only="sessionStore.isCompleted"
         @quit="handleQuitSession"
+        @finish="handleFinishSession"
       />
     </div>
 

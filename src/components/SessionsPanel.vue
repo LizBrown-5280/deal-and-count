@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import { computed } from 'vue'
 
 import { useGameSessionStore } from '@/stores/gameSession'
-import { gameModeLabel, getSessionStatus, sessionStatusLabel, type GameMode } from '@/types/gameSession'
+import { gameModeLabel, getSessionStatus, sessionStatusLabel, type GameMode, type SessionStatus } from '@/types/gameSession'
 
 
 // FIX: Declare the required mode parameter prop so targetKey compiles accurately!
@@ -11,12 +10,18 @@ const props = defineProps<{
   mode: GameMode
 }>()
 
-interface ArchivedSession {
+interface SessionHistoryEntry {
   id: string
-  date: string
-  gameMode: string
-  status: string
-  summary: string
+  startedAt?: number
+  isActive?: boolean
+  isCompleted?: boolean
+  status?: SessionStatus
+  completedCleanly?: boolean
+  completedRounds?: number
+  rounds?: Array<{ scores: Record<string, number | null> }>
+  finalScores?: Record<string, number>
+  config?: { mode?: GameMode; winCondition?: 'lowest_wins' | 'highest_wins' }
+  players?: Array<{ seatIndex: number; playerName: string }>
 }
 
 // Emits to notify the parent view when actions are tapped
@@ -40,14 +45,14 @@ const storedSessions = computed(() => {
     // FIX: Dynamically generate the disk lookup file target using the active prop id key!
     const targetKey = `${props.mode}_game_history`
     const rawHistory = localStorage.getItem(targetKey)
-    let historyList = rawHistory ? JSON.parse(rawHistory) : []
+    const historyList = (rawHistory ? JSON.parse(rawHistory) : []) as SessionHistoryEntry[]
 
     // Only the newest incomplete session can remain paused; older records stay reopenable as not completed.
     let newestPausedId: string | null = null
     historyList
       .slice()
-      .sort((a: any, b: any) => (b.startedAt || 0) - (a.startedAt || 0))
-      .forEach((game: any) => {
+      .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))
+      .forEach((game) => {
         const isPaused = !game.isActive && !game.isCompleted && game.status !== 'not_completed'
         if (isPaused && newestPausedId === null) newestPausedId = game.id
         else if (isPaused) game.status = 'not_completed'
@@ -58,9 +63,9 @@ const storedSessions = computed(() => {
     }
 
     // 2. SORT NEWEST FIRST: Order timeline logs descending by start time stamp
-    historyList.sort((a: any, b: any) => (b.startedAt || 0) - (a.startedAt || 0))
+    historyList.sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))
 
-    return historyList.map((game: any) => {
+    return historyList.map((game) => {
       // 3. ADD TIME (HH:MM): Render clean human-readable date + time stamp anchors
       let dateLabel = 'Recent Match'
       if (game.startedAt) {
@@ -70,8 +75,8 @@ const storedSessions = computed(() => {
         dateLabel = `${dateStr} @ ${timeStr}`
       }
 
-      const roundsPlayed = game.rounds?.filter((r: any) =>
-        Object.values(r.scores).some(val => val !== null && val !== undefined)
+      const roundsPlayed = game.rounds?.filter((round) =>
+        Object.values(round.scores).some(val => val !== null && val !== undefined)
       ).length || 0
 
       const scoreEntries = Object.entries(game.finalScores || {}) as [string, number][]
@@ -85,7 +90,7 @@ const storedSessions = computed(() => {
         if (leaderEntry) {
           const topSeatIndex = leaderEntry[0]
           const topScore = leaderEntry[1]
-          const topPlayer = game.players?.find((p: any) => p.seatIndex.toString() === topSeatIndex)
+          const topPlayer = game.players?.find(player => player.seatIndex.toString() === topSeatIndex)
 
           if (topPlayer) {
             summaryText = `${topPlayer.playerName} ${game.completedCleanly ? 'won' : 'leading'} • ${topScore} pts`
@@ -97,7 +102,13 @@ const storedSessions = computed(() => {
         id: game.id,
         date: dateLabel,
         gameMode: game.config?.mode ? gameModeLabel[game.config.mode as GameMode] : 'ACE',
-        status: sessionStatusLabel[game.status === 'not_completed' ? 'not_completed' : getSessionStatus(game)],
+        status: sessionStatusLabel[game.status === 'not_completed' ? 'not_completed' : getSessionStatus({
+          isActive: game.isActive ?? false,
+          isCompleted: game.isCompleted ?? false,
+          completedRounds: game.completedRounds ?? roundsPlayed,
+          startedAt: game.startedAt,
+          status: game.status
+        })],
         summary: summaryText
       }
     })

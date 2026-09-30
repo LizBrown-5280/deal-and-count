@@ -173,33 +173,6 @@ const addFlatPlayer = () => {
   flatPlayers.value.push('')
 }
 
-const updatePlayerName = (event: Event, previousValue: string, update: (value: string) => void) => {
-  const input = event.target as HTMLInputElement
-  const nextValue = input.value
-  const enteredCount = countEnteredPlayers() - (previousValue.trim() ? 1 : 0) + (nextValue.trim() ? 1 : 0)
-  if (maxPlayers.value !== null && enteredCount > maxPlayers.value) {
-    input.value = previousValue
-    playerValidationMessage.value = 'Max number of players reached.'
-    return
-  }
-  update(nextValue)
-  playerValidationMessage.value = ''
-}
-
-const updateFlatPlayer = (index: number, event: Event) => {
-  updatePlayerName(event, flatPlayers.value[index] || '', value => {
-    flatPlayers.value[index] = value
-  })
-}
-
-const updateGroupedPlayer = (groupIndex: number, playerIndex: number, event: Event) => {
-  const group = groupEntries.value[groupIndex]
-  if (!group) return
-  updatePlayerName(event, group.players[playerIndex] || '', value => {
-    group.players[playerIndex] = value
-  })
-}
-
 // Initialize Preset Rules
 onMounted(() => {
   if (selectedPreset.value) {
