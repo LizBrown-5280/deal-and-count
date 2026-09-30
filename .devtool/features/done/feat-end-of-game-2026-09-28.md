@@ -1,15 +1,15 @@
 ---
 id: "feat-end-of-game-2026-09-28"
-status: "in-progress"
+status: "done"
 priority: "medium"
 assignee: null
 epic: null
 dueDate: null
 created: "2026-09-28T16:38:38.239Z"
-modified: "2026-09-30T19:35:20.000Z"
-completedAt: null
+modified: "2026-09-30T19:36:01.522Z"
+completedAt: "2026-09-30T19:36:01.522Z"
 labels: []
-order: "a0"
+order: "Zx"
 ---
 # Feat: End of Game
 
