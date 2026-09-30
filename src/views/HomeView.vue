@@ -63,8 +63,8 @@ const activeGames = ref<CardGame[]>([
 const navigateToGame = (game: CardGame) => {
   if (game.id === 'swipe' || game.id === 'ace-custom') {
     router.push({
-      name: 'swipe-game',
-      query: { mode: game.presetMode }
+      name: 'ace-game',
+      query: { pad: game.presetMode }
     })
   } else {
     router.push({ name: game.routeName })

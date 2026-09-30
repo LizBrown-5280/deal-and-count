@@ -31,12 +31,13 @@ const displayedNotice = computed(() => noticeMessage.value || sessionStore.error
 
 const currentStep = ref<'sessions' | 'setup' | 'scorepad'>('sessions')
 
-const mode = computed<'swipe' | 'adaptive'>(() => {
-  return route.query.mode === 'adaptive' ? 'adaptive' : 'swipe'
+const pad = computed<'swipe' | 'adaptive'>(() => {
+  const selectedPad = route.query.pad || route.query.mode
+  return selectedPad === 'adaptive' ? 'adaptive' : 'swipe'
 })
 
 onMounted(() => {
-  sessionStore.loadPersistedSession(mode.value)
+  sessionStore.loadPersistedSession(pad.value)
   currentStep.value = 'sessions'
   window.addEventListener('pagehide', handlePageHide)
 })
@@ -53,7 +54,7 @@ onBeforeUnmount(() => {
 })
 
 const handleResumeSession = (sessionId: string) => {
-  sessionStore.loadSessionById(sessionId, mode.value)
+  sessionStore.loadSessionById(sessionId, pad.value)
 
   currentStep.value = 'scorepad'
 }
@@ -81,7 +82,7 @@ const handleDeleteAllSessions = () => {
 const handleDeleteConfirmation = (choice: 'confirm' | 'cancel') => {
   if (choice !== 'confirm') return
 
-  sessionStore.deleteAllSessions(mode.value)
+  sessionStore.deleteAllSessions(pad.value)
   console.log('🗑️ ACE Database: Local disk arrays purged successfully.')
 }
 
@@ -126,16 +127,16 @@ const handleExitToMainMenu = () => {
 
         <!-- Unified Top Navigation Header Hook -->
     <GameHeader
-      :title="mode === 'swipe' ? 'Swipe Scoring' : 'ACE Scoring'"
+      :title="pad === 'swipe' ? 'Swipe Scoring' : 'ACE Scoring'"
       subtitle="EVERY POINT COUNTS"
-      :pad-id="mode === 'swipe' ? 'swipe' : 'ace-custom'"
+      :pad-id="pad === 'swipe' ? 'swipe' : 'ace-custom'"
       @toggleSettings="isSettingsModalOpen = true"
     />
 
      <!-- STEP 1: Main Sessions Junction Dashboard Overlay Grid -->
     <div v-if="currentStep === 'sessions'" class="flex-1 flex flex-col justify-center py-8 max-w-md mx-auto w-full px-4">
       <SessionsPanel
-        :mode="mode"
+        :mode="pad"
         :history-retention-days="settingsStore.settings.historyRetentionDays"
         @loadSession="handleResumeSession"
         @startNew="handleStartNewSession"
@@ -149,7 +150,7 @@ const handleExitToMainMenu = () => {
     <!-- STEP 2: Embedded Setup Parameters Form Wizard Box -->
     <div v-else-if="currentStep === 'setup'" class="flex-1 flex flex-col justify-center py-6 px-4">
       <SetupWizardPanel
-        :mode="mode"
+        :mode="pad"
         @complete="handleSetupComplete"
         @cancel="currentStep = 'sessions'"
       />
