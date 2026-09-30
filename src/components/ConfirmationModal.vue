@@ -9,6 +9,7 @@ const props = withDefaults(defineProps<{
   message: string
   confirmLabel?: string
   cancelLabel?: string
+  notice?: boolean
 }>(), {
   title: 'Please confirm',
   confirmLabel: 'Confirm',
@@ -61,6 +62,7 @@ watch(() => props.modelValue, async (isOpen) => {
 
         <div class="mt-6 flex justify-end gap-3">
           <button
+            v-if="!notice"
             ref="cancelButton"
             type="button"
             class="rounded-xl border border-slate-600 bg-slate-900 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 transition-colors hover:bg-slate-700"
@@ -69,6 +71,7 @@ watch(() => props.modelValue, async (isOpen) => {
             {{ cancelLabel }}
           </button>
           <button
+            :ref="notice ? 'cancelButton' : undefined"
             type="button"
             class="rounded-xl bg-rose-500 px-4 py-3 text-xs font-black uppercase tracking-wider text-white transition-colors hover:bg-rose-400"
             @click="close('confirm')"

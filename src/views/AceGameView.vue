@@ -28,6 +28,8 @@ interface SetupGroup {
 // Settings Modal State
 const isSettingsModalOpen = ref(false)
 const isDeleteConfirmationVisible = ref(false)
+const noticeMessage = ref<string | null>(null)
+const displayedNotice = computed(() => noticeMessage.value || sessionStore.errorMessage)
 
 // Top-level panel navigation steps coordinator state
 // Steps: 'sessions' | 'setup' | 'scorepad'
@@ -103,6 +105,15 @@ const handleDeleteConfirmation = (choice: 'confirm' | 'cancel') => {
   console.log('🗑️ ACE Database: Local disk arrays purged successfully.')
 }
 
+const showNotice = (message: string) => {
+  noticeMessage.value = message
+}
+
+const closeNotice = () => {
+  noticeMessage.value = null
+  sessionStore.clearError()
+}
+
 /**
  * Receives the clean configuration payload from the Setup Wizard Panel
  */
@@ -124,6 +135,14 @@ const handleExitToMainMenu = () => {
 
 <template>
   <div class="min-h-screen bg-slate-900 text-slate-100 flex flex-col antialiased select-none">
+    <ConfirmationModal
+      :model-value="Boolean(displayedNotice)"
+      title="Something went wrong"
+      :message="displayedNotice || ''"
+      notice
+      confirm-label="OK"
+      @choice="closeNotice"
+    />
     <ConfirmationModal
       v-model="isDeleteConfirmationVisible"
       title="Delete stored sessions?"
@@ -148,6 +167,7 @@ const handleExitToMainMenu = () => {
         @loadSession="handleResumeSession"
         @startNew="handleStartNewSession"
         @deleteAll="handleDeleteAllSessions"
+        @error="showNotice"
         @back="handleExitToMainMenu"
       />
     </div>

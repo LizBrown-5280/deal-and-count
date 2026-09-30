@@ -30,6 +30,7 @@ const emit = defineEmits<{
   (e: 'startNew'): void
   (e: 'loadSession', id: string): void
   (e: 'deleteAll'): void
+  (e: 'error', message: string): void
 }>()
 
 const sessionStore = useGameSessionStore()
@@ -113,8 +114,8 @@ const storedSessions = computed(() => {
         summary: summaryText
       }
     })
-  } catch (err) {
-    console.error('Failed to compile live session timeline views:', err)
+  } catch {
+    emit('error', 'We could not load the saved score pages.')
     return []
   }
 })

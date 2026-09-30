@@ -67,6 +67,7 @@ export const useGameSessionStore = defineStore('gameSession', () => {
   const currentRoundIndex = ref<number>(1)
   const completedRounds = ref<number>(0)
   const pendingPreviousSession = ref<{ mode: GameMode; id: string } | null>(null)
+  const errorMessage = ref<string | null>(null)
 
   // --- COMPUTED VALIDATORS ---
 
@@ -147,8 +148,8 @@ const getStorageKey = () => {
         startedAt.value = parsed.startedAt || null
         console.log('⚡ ACE Store: Interrupted game data safely reloaded.')
       }
-    } catch (e) {
-      console.error('Failed to parse cached game session properties:', e)
+    } catch {
+      errorMessage.value = 'We could not restore the saved score page.'
     }
   }
 
@@ -179,8 +180,8 @@ const getStorageKey = () => {
 
         console.log(`💾 Pinia Database: Successfully recovered session timeline ID: ${targetId}`)
       }
-    } catch (err) {
-      console.error('Failed to parse or re-hydrate target historical game logs payload:', err)
+    } catch {
+      errorMessage.value = 'We could not open that saved score page.'
     }
   }
 
@@ -415,9 +416,13 @@ const getStorageKey = () => {
       currentRoundIndex.value = 1
       isActive.value = false
       isCompleted.value = false
-    } catch (err) {
-      console.error('Failed to log session data state safely:', err)
+    } catch {
+      errorMessage.value = 'We could not save the score page. Your current entries remain on screen.'
     }
+  }
+
+  const clearError = () => {
+    errorMessage.value = null
   }
 
   const deleteAllSessions = (mode: GameMode = config.value.mode) => {
@@ -525,6 +530,8 @@ const getStorageKey = () => {
     teamTotals,
     playerPlacements,
     starterTrackingByRound,
-    hasScoresEntered
+    hasScoresEntered,
+    errorMessage,
+    clearError
   }
 })
