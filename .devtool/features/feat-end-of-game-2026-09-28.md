@@ -1,24 +1,43 @@
 ---
 id: "feat-end-of-game-2026-09-28"
-status: "backlog"
+status: "in-progress"
 priority: "medium"
 assignee: null
 epic: null
 dueDate: null
 created: "2026-09-28T16:38:38.239Z"
-modified: "2026-09-30T16:52:47.767Z"
+modified: "2026-09-30T19:35:20.000Z"
 completedAt: null
 labels: []
-order: "a5"
+order: "a0"
 ---
 # Feat: End of Game
 
-I'd like a new winner's component that will show the winner in some glorious fashion.   We'll need a new component that will use the v-if condition already built into the scoring sheet to show it. Let's make these changes:
+If all rounds are completed start here:
 
-- the current 
+First, you hit them with a **10-second "Showstopper" blast** that completely takes over the glass to put the winner in the spotlight, and then you cleanly transition to the **detailed leaderboard pad** where everyone can review the final math in comfort.
 
-When on the last round of any game, the "next round" button needs to change to "End Game" or something catchy. This button will open a new component that will do some flashy display with the winner(s) name(s). And the game should be marked as completed.
+Here is how we can structure that two-step cinematic sequence:
 
-Will need to determine what the component will do and how to exit the component back to either the score pad, which then would then provide an exit to to the Sessions Panel or maybe the home page (TBD) by-passing the winner screen, or to the Sessions Panel or Home page (TBD).
+Beat 1: The 10-Second "Jackpot" Celebration Overlay
 
-Ask questions before starting as this will need so in-depth thought.
+When the screen first boots up, the main card is completely hidden. Instead, a full-screen immersive overlay takes over.
+
+- **The Backdrop:** The screen goes completely dark with an animating velvet radial gradient, creating a massive sense of scale and focus.
+- **The Reveal:** A giant, golden announcement title appears (e.g., `🏆 MATCH CHAMPION 🏆`) using a slow-pulsing neon glow.
+- **The Winner's Name:** The winner's name drops into the center of the viewport in massive, high-contrast typography, flanked by a continuous, slow shower of cascading gold metallic confetti and twinkling diamond stars across the canvas.
+- **The Countdown Ticker:** A tiny, elegant visual loading bar or countdown indicator slowly ticks down at the bottom of the glass, letting her know she's in a temporary transition state before the final board slides in.
+
+---
+
+If game is ended early start here
+
+Beat 2: The "High-Roller" Leaderboard Card
+
+After 10 seconds (or immediately if she taps anywhere on the screen to skip the theater), the overlay gracefully fades out, and your main results container takes the stage with our upgraded luxury finishes:
+
+- **The "Crown & Crest" Winner Box:** The top slot gets a distinct gold metallic ring, an embedded `1ST PLACE` coin badge, and a giant glowing gold point tally readout that looks like a high-limit slot machine.
+- **The "Brushed Silver" Runner-Up Box:** The second-place container uses a slightly smaller scale, a sleek silver border, and a neat `2ND PLACE` badge to create a clear visual podium look.
+- **The "Cash Out" Action Button:** The flat teal button is replaced with a deep obsidian black or a solid metallic gradient that reads `CLOSE PAD & EXIT ➔`, giving a perfect satisfying click to close the book on game night.
+
+---

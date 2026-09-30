@@ -3,8 +3,9 @@ import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useGameSessionStore } from '@/stores/gameSession'
 import { useSwipeSettingsStore } from '@/stores/swipeSettings'
-import GameWinnerPanel from '@/components/GameWinnerPanel.vue'
 import ConfirmationModal from '@/components/ConfirmationModal.vue'
+import FinalLeaderBoard from '@/components/FinalLeaderBoard.vue'
+import FinalWinnerPanel from '@/components/FinalWinnerPanel.vue'
 
 
 const emit = defineEmits<{
@@ -22,10 +23,11 @@ const settingsStore = useSwipeSettingsStore()
 
 const { players, rounds, config, playerPlacements, individualTotals, teamTotals, starterTrackingByRound, currentRoundIndex } = storeToRefs(sessionStore)
 const { settings } = storeToRefs(settingsStore)
-const isWinnerPanelVisible = ref(false)
+const isLeaderBoardVisible = ref(false)
 const isEndGameConfirmationVisible = ref(false)
-const isCompletionNoticeVisible = ref(false)
 const isFirstRound = computed(() => currentRoundIndex.value === 1)
+const isLastRound = computed(() => currentRoundIndex.value === config.value.totalRounds)
+const isWinnerOverlayVisible = ref(false)
 
 /**
  * Adapts your table rows dynamically based on the game's reporting configurations
@@ -76,19 +78,18 @@ const standings = computed(() => {
     .sort((first, second) => config.value.winCondition === 'lowest_wins'
       ? first.totalScore - second.totalScore
       : second.totalScore - first.totalScore)
-    .slice(0, 2)
 })
+
+const requestEndGame = () => {
+  if (standings.value.length > 0) isEndGameConfirmationVisible.value = true
+}
 
 const showWinnerPanel = () => {
   if (standings.value.length === 0) return
 
   sessionStore.isCompleted = true
   sessionStore.persistCurrentSession()
-  isWinnerPanelVisible.value = true
-}
-
-const requestEndGame = () => {
-  if (standings.value.length > 0) isEndGameConfirmationVisible.value = true
+  isLeaderBoardVisible.value = true
 }
 
 const confirmEndGame = (choice: 'confirm' | 'cancel') => {
@@ -98,6 +99,23 @@ const confirmEndGame = (choice: 'confirm' | 'cancel') => {
 const finishGame = () => {
   sessionStore.endCurrentSession()
   emit('finish')
+}
+
+const showCompletedWinner = () => {
+  isWinnerOverlayVisible.value = true
+}
+
+const showCompletedLeaderBoard = () => {
+  isWinnerOverlayVisible.value = false
+  isLeaderBoardVisible.value = true
+}
+
+const showFinalScores = () => {
+  if (!validateCurrentRound()) return
+
+  activeErrors.value = []
+  sessionStore.completeCurrentRound()
+  showCompletedWinner()
 }
 
 /**
@@ -156,7 +174,7 @@ const advanceToNextRound = () => {
   const wasCompleted = sessionStore.isCompleted
   sessionStore.completeCurrentRound()
   if (!wasCompleted && sessionStore.isCompleted) {
-    isCompletionNoticeVisible.value = true
+    showCompletedWinner()
   }
 }
 
@@ -209,6 +227,12 @@ const toggleQuickFillValue = () => {
 
 <template>
   <div class="flex-1 flex flex-col justify-between select-none">
+    <FinalWinnerPanel
+      v-if="isWinnerOverlayVisible && standings[0]"
+      :winner-name="standings[0].displayName"
+      :winner-score="standings[0].totalScore"
+      @finished="showCompletedLeaderBoard"
+    />
     <ConfirmationModal
       v-model="isEndGameConfirmationVisible"
       title="End this score page?"
@@ -216,18 +240,9 @@ const toggleQuickFillValue = () => {
       confirm-label="End Game"
       @choice="confirmEndGame"
     />
-    <ConfirmationModal
-      v-model="isCompletionNoticeVisible"
-      title="Score page complete"
-      message="All configured rounds are complete. Review the final standings when you are ready."
-      confirm-label="View Results"
-      cancel-label="Stay Here"
-      @choice="(choice) => choice === 'confirm' && showWinnerPanel()"
-    />
-    <GameWinnerPanel
-      v-if="isWinnerPanelVisible && standings[0]"
-      :winner="standings[0]"
-      :second-place="standings[1]"
+    <FinalLeaderBoard
+      v-if="isLeaderBoardVisible"
+      :entries="standings"
       @finish="finishGame"
     />
 
@@ -388,8 +403,9 @@ const toggleQuickFillValue = () => {
 
           <div v-if="!props.readOnly" class="flex flex-wrap items-center justify-end gap-2">
             <button
+              v-if="!isLastRound"
               type="button"
-              @click="isFirstRound ? emit('quit') : requestEndGame"
+              @click="isFirstRound ? emit('quit') : requestEndGame()"
               :class="isFirstRound
                 ? 'rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 shadow-lg transition-all hover:border-slate-500 hover:bg-slate-700 active:scale-95 cursor-pointer'
                 : 'rounded-xl border border-rose-500/50 bg-rose-950/40 px-4 py-3 text-xs font-black uppercase tracking-wider text-rose-300 shadow-lg transition-all hover:border-rose-400 hover:bg-rose-900/60 active:scale-95 cursor-pointer'"
@@ -397,6 +413,7 @@ const toggleQuickFillValue = () => {
               {{ isFirstRound ? 'Cancel Game' : 'End Game' }}
             </button>
             <button
+              v-if="!isLastRound"
               type="button"
               @click="emit('quit')"
               class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 shadow-lg transition-all hover:border-slate-500 hover:bg-slate-700 active:scale-95 cursor-pointer"
@@ -404,11 +421,20 @@ const toggleQuickFillValue = () => {
               Pause Game
             </button>
             <button
+              v-if="!isLastRound"
               @click="advanceToNextRound"
               type="button"
               class="bg-gradient-to-r from-teal-500 to-emerald-600 text-white font-black text-xs py-3 px-6 rounded-xl shadow-lg active:scale-95 transition-all uppercase tracking-wider cursor-pointer"
             >
               Next Round ➔
+            </button>
+            <button
+              v-else
+              type="button"
+              @click="showFinalScores"
+              class="rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-6 py-3 text-xs font-black uppercase tracking-wider text-white shadow-lg transition-all active:scale-95 cursor-pointer"
+            >
+              See Final Scores
             </button>
           </div>
           <button
