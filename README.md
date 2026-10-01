@@ -10,7 +10,7 @@ Scoring is handled by **ACE**, a configurable scorepad engine. Individual games 
 |---|---|
 | ACE (scorepad engine) | Working — setup wizard, score entry, rankings, session history |
 | Swipe (ACE preset) | Working |
-| Canasta | Not implemented — placeholder view only |
+| Canasta | Working — setup, four-round scoring, saved pages, standings |
 
 ## Stack
 
@@ -50,6 +50,8 @@ A game moves through three panels inside `src/views/AceGameView.vue`:
 
 Adding a game means supplying a new set of ACE presets, not building a new scorepad.
 
+Canasta is a separate scoring mode with its own setup and scoring rules. Its saved pages are stored locally in the browser.
+
 ### Data and Privacy
 
 There is no backend. Everything lives in the browser's `localStorage`:
@@ -70,7 +72,7 @@ src/
 ├── views/
 │   ├── HomeView.vue          Game picker
 │   ├── AceGameView.vue       ACE flow: sessions → setup → scorepad
-│   ├── CanastaView.vue       Placeholder
+│   ├── CanastaView.vue       Canasta setup, sessions, and scorepad flow
 │   └── GameLayout.vue        Placeholder
 ├── components/
 │   ├── ace/
@@ -86,5 +88,5 @@ src/
 │   ├── swipeSettings.ts      Swipe preferences
 │   └── canastaSettings.ts    Canasta preferences
 ├── types/settings.ts
-└── router/index.ts           Routes: / and /swipe
+└── router/index.ts           Routes: /, /swipe, /ace, and /canasta
 ```

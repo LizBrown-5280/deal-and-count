@@ -1,0 +1,78 @@
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import ScorePad from './ScorePad.vue'
+import ConfirmationModal from '@/components/ConfirmationModal.vue'
+import FinalWinnerPanel from '@/components/FinalWinnerPanel.vue'
+import FinalLeaderBoard from '@/components/FinalLeaderBoard.vue'
+import { createEmptyCanastaSession } from '@/types/canasta'
+
+const mountScorePad = (weScore: number, themScore: number) => {
+  const session = createEmptyCanastaSession('totalScoresOnly')
+  session.handState.hand1.teamWe.manualBigCount = weScore
+  session.handState.hand1.teamThey.manualBigCount = themScore
+  return mount(ScorePad, {
+    props: {
+      scoringMode: 'both_teams_totals',
+      weTeamName: 'North',
+      themTeamName: 'South',
+      handState: session.handState,
+    },
+    global: {
+      stubs: {
+        ConfirmationModal: true,
+        FinalWinnerPanel: true,
+        FinalLeaderBoard: true,
+        TotalsOnlyColumn: true,
+      },
+    },
+  })
+}
+
+const requestEndGame = async (wrapper: ReturnType<typeof mountScorePad>) => {
+  const endGameButton = wrapper.findAll('button').find(button => button.text() === 'End Game')
+  await endGameButton?.trigger('click')
+}
+
+describe('Canasta scorepad completion', () => {
+  it('requires confirmation, emits completion, and reveals the higher-scoring team', async () => {
+    const wrapper = mountScorePad(1200, 850)
+    await requestEndGame(wrapper)
+
+    const confirmation = wrapper.findComponent(ConfirmationModal)
+    expect(confirmation.props('modelValue')).toBe(true)
+    confirmation.vm.$emit('choice', 'confirm')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.emitted('complete')).toHaveLength(1)
+    expect(wrapper.findComponent(FinalWinnerPanel).props('winnerName')).toBe('North')
+    expect(wrapper.findComponent(FinalWinnerPanel).props('winnerScore')).toBe(1200)
+    wrapper.unmount()
+  })
+
+  it('skips the winner reveal and opens standings for a tied game', async () => {
+    const wrapper = mountScorePad(500, 500)
+    await requestEndGame(wrapper)
+    wrapper.findComponent(ConfirmationModal).vm.$emit('choice', 'confirm')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.findComponent(FinalWinnerPanel).exists()).toBe(false)
+    expect(wrapper.findComponent(FinalLeaderBoard).props('entries')).toEqual([
+      { displayName: 'North', totalScore: 500 },
+      { displayName: 'South', totalScore: 500 },
+    ])
+    wrapper.unmount()
+  })
+
+  it('returns to the Canasta page shelf after closing final standings', async () => {
+    const wrapper = mountScorePad(600, 300)
+    await requestEndGame(wrapper)
+    wrapper.findComponent(ConfirmationModal).vm.$emit('choice', 'confirm')
+    await wrapper.vm.$nextTick()
+    wrapper.findComponent(FinalWinnerPanel).vm.$emit('finished')
+    await wrapper.vm.$nextTick()
+    wrapper.findComponent(FinalLeaderBoard).vm.$emit('finish')
+
+    expect(wrapper.emitted('finished')).toHaveLength(1)
+    wrapper.unmount()
+  })
+})
