@@ -5,10 +5,10 @@ import { useGameSessionStore } from '@/stores/gameSession'
 
 
 import SessionsPanel from '@/components/SessionsPanel.vue'
-import SetupWizardPanel from '@/components/SetupWizardPanel.vue'
+import SetupWizardPanel from '@/components/ace/SetupWizard.vue'
 import GameHeader from '@/components/GameHeader.vue'
-import GameSettingsModal from '@/components/GameSettingsModal.vue'
-import AceScorePad from '@/components/AceScorePad.vue'
+import UserSettingsModal from '@/components/UserSettingsModal.vue'
+import AceScorePad from '@/components/ace/ScorePad.vue'
 import ConfirmationModal from '@/components/ConfirmationModal.vue'
 import type { ACEConfig } from '@/stores/gameSession'
 import { useSwipeSettingsStore } from '@/stores/swipeSettings'
@@ -166,7 +166,7 @@ const handleExitToMainMenu = () => {
     </div>
 
     <!-- Connected Dynamic Local Settings Modal Module -->
-    <GameSettingsModal
+    <UserSettingsModal
       :isOpen="isSettingsModalOpen"
       game-name="Swipe"
       v-model="settingsStore.settings"

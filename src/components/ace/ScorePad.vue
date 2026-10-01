@@ -6,7 +6,7 @@ import { useSwipeSettingsStore } from '@/stores/swipeSettings'
 import ConfirmationModal from '@/components/ConfirmationModal.vue'
 import FinalLeaderBoard from '@/components/FinalLeaderBoard.vue'
 import FinalWinnerPanel from '@/components/FinalWinnerPanel.vue'
-import AddLatePlayerModal from '@/components/AddLatePlayerModal.vue'
+import AddLatePlayerModal from '@/components/ace/AddLatePlayerModal.vue'
 
 
 const emit = defineEmits<{

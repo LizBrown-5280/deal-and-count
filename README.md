@@ -73,11 +73,14 @@ src/
 │   ├── CanastaView.vue       Placeholder
 │   └── GameLayout.vue        Placeholder
 ├── components/
-│   ├── AceScorePad.vue       Round-by-round score entry, totals, rankings
-│   ├── SetupWizardPanel.vue  Player/team/round configuration
+│   ├── ace/
+│   │   ├── ScorePad.vue           Round-by-round score entry, totals, rankings
+│   │   ├── SetupWizard.vue        Player/team/round configuration
+│   │   └── AddLatePlayerModal.vue Late player entry
+│   ├── canasta/              Canasta setup and scoring components
 │   ├── SessionsPanel.vue     Past game browser
 │   ├── GameHeader.vue        Shared header
-│   └── GameSettingsModal.vue Settings overlay
+│   └── UserSettingsModal.vue Settings overlay
 ├── stores/
 │   ├── gameSession.ts        Game state + localStorage persistence
 │   ├── swipeSettings.ts      Swipe preferences

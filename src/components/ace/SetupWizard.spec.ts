@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import SetupWizardPanel from './SetupWizardPanel.vue'
+import SetupWizardPanel from './SetupWizard.vue'
 
 const mountSetup = () => mount(SetupWizardPanel, { props: { mode: 'adaptive' }, attachTo: document.body })
 

@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import AceScorePad from './AceScorePad.vue'
+import AceScorePad from './ScorePad.vue'
 import { useGameSessionStore, type ACEConfig } from '@/stores/gameSession'
 
 const config: ACEConfig = {

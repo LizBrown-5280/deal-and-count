@@ -24,7 +24,7 @@ const favoriteStore = useFavoriteScorePadsStore()
 
       <div class="text-center flex-1 mx-4">
         <div class="flex items-center justify-center gap-2">
-          <h1 class="text-xl font-black tracking-wide text-white uppercase">{{ title }}</h1>
+          <h1 class="text-xl font-black tracking-wide text-purple-400 uppercase">{{ title }}</h1>
           <button
             type="button"
             class="w-8 h-8 flex items-center justify-center text-2xl leading-none text-rose-300 hover:text-rose-200 active:scale-95 transition-all"

@@ -5,10 +5,25 @@ import { useGameSessionStore } from '@/stores/gameSession'
 import { gameModeLabel, getSessionStatus, sessionStatusLabel, type GameMode, type SessionStatus } from '@/types/gameSession'
 
 
-const props = defineProps<{
-  mode: GameMode
+export interface SessionPanelEntry {
+  id: string
+  date: string
+  gameMode: string
+  status: string
+  summary: string
+}
+
+const props = withDefaults(defineProps<{
+  mode?: GameMode
   historyRetentionDays: number
-}>()
+  sessions?: SessionPanelEntry[]
+  description?: string
+  showDeleteAll?: boolean
+}>(), {
+  historyRetentionDays: 90,
+  description: 'Start a new scoring page, resume your active page, or review past card matches.',
+  showDeleteAll: true,
+})
 
 interface SessionHistoryEntry {
   id: string
@@ -31,9 +46,12 @@ const emit = defineEmits<{
   (e: 'error', message: string): void
 }>()
 
-const sessionStore = useGameSessionStore()
+const sessionStore = props.sessions ? null : props.mode ? useGameSessionStore() : null
 
 const storedSessions = computed(() => {
+  if (props.sessions) return props.sessions
+  if (!props.mode || !sessionStore) return []
+
   try {
     void sessionStore.completedRounds
     void sessionStore.isActive
@@ -122,7 +140,7 @@ const storedSessions = computed(() => {
       </div>
 
       <p class="text-slate-400 text-xs leading-relaxed mb-5">
-        Start a new scoring page, resume your active page, or review past card matches.
+        {{ props.description }}
       </p>
 
       <!-- 1. Flashy New Session Button Action -->
@@ -162,7 +180,7 @@ const storedSessions = computed(() => {
             <span
               :class="[
                 'text-[10px] font-black tracking-wider uppercase',
-                session.status === 'In Progress' ? 'text-amber-400' : session.status === 'Paused' ? 'text-sky-400' : 'text-rose-500 font-extrabold'
+                session.status === 'In Progress' ? 'text-amber-400' : session.status === 'Paused' ? 'text-sky-400' : session.status === 'Completed' ? 'text-emerald-400' : session.status === 'Archived' ? 'text-slate-400' : 'text-rose-500 font-extrabold'
               ]"
             >
               {{ session.status }}
@@ -174,10 +192,10 @@ const storedSessions = computed(() => {
     </div>
 
     <!-- 3. Safe Destructive Action Row -->
-    <div class="text-center px-4">
+    <div v-if="props.showDeleteAll" class="text-center px-4">
       <button
         @click="emit('deleteAll')"
-        class="inline-flex flex-col items-center justify-center text-slate-500 hover:text-rose-400 transition-colors group active:scale-95"
+        class="flex w-full flex-col items-center justify-center text-slate-500 hover:text-rose-400 transition-colors group active:scale-95"
       >
         <span class="text-xs font-black tracking-wider uppercase group-hover:text-rose-400">DELETE ALL STORED PAGES</span>
         <span class="text-[10px] text-slate-600 font-bold mt-0.5 uppercase tracking-widest">
