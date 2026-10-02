@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, nextTick } from 'vue'
+import { getAcePreset, type PresetLockedSetting } from './acePresets'
 
 export type WinCondition = 'lowest_wins' | 'highest_wins'
 export type ReportingMode = 'individual_inputs' | 'shared_team_input'
@@ -23,43 +24,11 @@ interface GroupEntry {
   players: string[]
 }
 
-type PresetLockedSetting = 'scoringFramework' | 'pointCapture' | 'seatingArrangement' | 'winCondition' | 'roundCount'
-
-interface AcePresetDefinition {
-  defaults: {
-    scoringType: 'individual' | 'group'
-    pointCapture: ReportingMode
-    seatingArrangement: 'alternating' | 'block'
-    winCondition: WinCondition
-    totalRounds: number
-    maxPlayers: number | null
-    useQuickFill: boolean
-    quickFillAmount: number
-  }
-  hiddenSettings: PresetLockedSetting[]
-}
-
-const acePresets: Partial<Record<'swipe' | 'adaptive', AcePresetDefinition>> = {
-  swipe: {
-    defaults: {
-      scoringType: 'individual',
-      pointCapture: 'individual_inputs',
-      seatingArrangement: 'alternating',
-      winCondition: 'lowest_wins',
-      totalRounds: 12,
-      maxPlayers: 8,
-      useQuickFill: true,
-      quickFillAmount: -10
-    },
-    hiddenSettings: ['scoringFramework', 'pointCapture', 'seatingArrangement', 'winCondition', 'roundCount']
-  }
-}
-
 const props = defineProps<{
   mode: 'swipe' | 'adaptive'
 }>()
 
-const selectedPreset = computed(() => acePresets[props.mode])
+const selectedPreset = computed(() => getAcePreset(props.mode))
 const isSettingHidden = (setting: PresetLockedSetting) => selectedPreset.value?.hiddenSettings.includes(setting) ?? false
 const effectiveMaxPlayers = computed(() => selectedPreset.value?.defaults.maxPlayers ?? maxPlayers.value)
 
