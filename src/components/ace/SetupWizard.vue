@@ -32,6 +32,7 @@ interface AcePresetDefinition {
     seatingArrangement: 'alternating' | 'block'
     winCondition: WinCondition
     totalRounds: number
+    maxPlayers: number | null
     useQuickFill: boolean
     quickFillAmount: number
   }
@@ -46,6 +47,7 @@ const acePresets: Partial<Record<'swipe' | 'adaptive', AcePresetDefinition>> = {
       seatingArrangement: 'alternating',
       winCondition: 'lowest_wins',
       totalRounds: 12,
+      maxPlayers: 8,
       useQuickFill: true,
       quickFillAmount: -10
     },
@@ -59,6 +61,7 @@ const props = defineProps<{
 
 const selectedPreset = computed(() => acePresets[props.mode])
 const isSettingHidden = (setting: PresetLockedSetting) => selectedPreset.value?.hiddenSettings.includes(setting) ?? false
+const effectiveMaxPlayers = computed(() => selectedPreset.value?.defaults.maxPlayers ?? maxPlayers.value)
 
 const emit = defineEmits<{
   (e: 'complete', payload: { config: ACEConfig; playerNames: string[]; structuredGroups?: GroupEntry[] }): void
@@ -132,6 +135,22 @@ const countEnteredPlayers = () => {
   return flatPlayers.value.filter(name => name.trim()).length
 }
 
+const countPlayerInputSlots = () => {
+  if (useNestedGroupInputs.value) {
+    return groupEntries.value.reduce((count, group) => count + group.players.length, 0)
+  }
+  return flatPlayers.value.length
+}
+
+const canAddPlayer = () => {
+  if (effectiveMaxPlayers.value !== null && countPlayerInputSlots() >= effectiveMaxPlayers.value) {
+    playerValidationMessage.value = 'Max players added'
+    return false
+  }
+  playerValidationMessage.value = ''
+  return true
+}
+
 const updateMaxPlayers = (event: Event) => {
   const rawValue = (event.target as HTMLInputElement).value
   const parsed = rawValue === '' ? null : Number(rawValue)
@@ -142,6 +161,13 @@ const updateMaxPlayers = (event: Event) => {
   }
   maxPlayers.value = parsed
   maxPlayersValidationMessage.value = ''
+  playerValidationMessage.value = ''
+}
+
+const handleMaxPlayersBlur = () => {
+  if (effectiveMaxPlayers.value !== null && countPlayerInputSlots() > effectiveMaxPlayers.value) {
+    playerValidationMessage.value = 'Max players added'
+  }
 }
 
 const setRounds = (event: Event) => {
@@ -157,10 +183,7 @@ const setRounds = (event: Event) => {
 }
 
 const addPlayerToGroup = (gIdx: number) => {
-  if (maxPlayers.value !== null && countEnteredPlayers() >= maxPlayers.value) {
-    playerValidationMessage.value = 'Max number of players reached.'
-    return
-  }
+  if (!canAddPlayer()) return
   const targetGroup = groupEntries.value[gIdx]
   if (targetGroup && targetGroup.players) {
     targetGroup.players.push('')
@@ -171,6 +194,7 @@ const removePlayerFromGroup = (gIdx: number, pIdx: number) => {
   const targetGroup = groupEntries.value[gIdx]
   if (targetGroup && targetGroup.players && targetGroup.players.length > 1) {
     targetGroup.players.splice(pIdx, 1)
+    playerValidationMessage.value = ''
   }
 }
 
@@ -179,10 +203,7 @@ const setFlatPlayerInputRef = (element: unknown, index: number) => {
 }
 
 const addFlatPlayer = (): boolean => {
-  if (maxPlayers.value !== null && countEnteredPlayers() >= maxPlayers.value) {
-    playerValidationMessage.value = 'Max number of players reached.'
-    return false
-  }
+  if (!canAddPlayer()) return false
   flatPlayers.value.push('')
   return true
 }
@@ -211,6 +232,7 @@ const handleFlatPlayerKeydown = (event: KeyboardEvent, index: number) => {
 
 const removeFlatPlayer = (index: number) => {
   flatPlayers.value.splice(index, 1)
+  playerValidationMessage.value = ''
   void nextTick(() => startScoringButton.value?.focus())
 }
 
@@ -232,6 +254,7 @@ onMounted(() => {
     totalRounds.value = selectedPreset.value.defaults.totalRounds
     useQuickFill.value = selectedPreset.value.defaults.useQuickFill
     quickFillAmount.value = selectedPreset.value.defaults.quickFillAmount
+    maxPlayers.value = selectedPreset.value.defaults.maxPlayers
   } else {
     scoringType.value = 'individual'
     winCondition.value = 'highest_wins'
@@ -256,7 +279,7 @@ const useNestedGroupInputs = computed(() => {
 const isFormValid = computed(() => {
   if (!Number.isInteger(totalRounds.value) || totalRounds.value < 1) return false
   const playerCount = countEnteredPlayers()
-  if (playerCount < 2 || (maxPlayers.value !== null && playerCount > maxPlayers.value)) return false
+  if (playerCount < 2 || (effectiveMaxPlayers.value !== null && countPlayerInputSlots() > effectiveMaxPlayers.value)) return false
   if (useNestedGroupInputs.value) {
     const validGroups = groupEntries.value.filter(g => g.players.some(p => p.trim() !== ''))
     return validGroups.length >= 2
@@ -273,12 +296,13 @@ const handleSubmit = () => {
   playerValidationMessage.value = ''
   groupValidationMessage.value = ''
   roundsValidationMessage.value = ''
+  if (effectiveMaxPlayers.value !== null && countPlayerInputSlots() > effectiveMaxPlayers.value) {
+    playerValidationMessage.value = 'Max players added'
+    return
+  }
+
   if (!isFormValid.value) {
     const playerCount = countEnteredPlayers()
-    if (maxPlayers.value !== null && playerCount > maxPlayers.value) {
-      playerValidationMessage.value = `Maximum is ${maxPlayers.value} players.`
-      return
-    }
     if (useNestedGroupInputs.value && groupEntries.value.filter(group => group.players.some(name => name.trim())).length < 2) {
       playerValidationMessage.value = 'Add players to at least two groups.'
       return
@@ -443,10 +467,10 @@ const handleSubmit = () => {
         </div>
       </fieldset>
 
-            <!-- 🎮 NEW SECTION: ROUNDS & PLAYERS CONTAINER (Styled as a Fieldset with Legend Border) -->
-      <fieldset class="rounded-xl border border-slate-700/60 bg-slate-900/30 px-3.5 pb-4 pt-1">
+            <!-- 🎮 NEW SECTION: ROUNDS & MAX PLAYERS CONTAINER (Styled as a Fieldset with Legend Border) -->
+      <fieldset v-if="!isSettingHidden('roundCount') || !selectedPreset" class="rounded-xl border border-slate-700/60 bg-slate-900/30 px-3.5 pb-4 pt-1">
         <legend class="px-1.5 text-xs font-black text-slate-400 uppercase tracking-wider flex items-center space-x-1">
-          <span>Rounds & Players</span>
+          <span>Rounds & MaxPlayers</span>
         </legend>
 
         <div class="grid grid-cols-2 gap-3 mt-1">
@@ -467,7 +491,7 @@ const handleSubmit = () => {
             />
             <p v-if="roundsValidationMessage" class="text-xs font-bold text-rose-400" role="alert">{{ roundsValidationMessage }}</p>
           </label>
-          <label class="space-y-1.5">
+          <label v-if="!selectedPreset" class="space-y-1.5">
             <span class="block text-xs font-black text-slate-400 uppercase tracking-wider">
               Max Players <span class="text-[10px] font-medium normal-case tracking-normal text-slate-500">(Optional)</span>
             </span>
@@ -482,6 +506,7 @@ const handleSubmit = () => {
               autocapitalize="off"
               spellcheck="false"
               @change="updateMaxPlayers"
+              @blur="handleMaxPlayersBlur"
               placeholder="No limit"
               class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-purple-500 placeholder-slate-600"
             />
@@ -516,7 +541,9 @@ const handleSubmit = () => {
 
       <!-- PLAYER ENTRY MATRIX LAYER -->
       <fieldset class="rounded-xl border border-slate-700/60 bg-slate-900/30 px-3.5 pb-4 pt-1 space-y-3.5">
-        <legend class="px-1.5 text-xs font-black text-slate-400 uppercase tracking-wider">Players</legend>
+        <legend class="px-1.5 text-xs font-black text-slate-400 uppercase tracking-wider">
+          Players <span v-if="effectiveMaxPlayers !== null" class="text-[10px] font-medium normal-case tracking-normal text-slate-500">(max {{ effectiveMaxPlayers }})</span>
+        </legend>
 
         <!-- VARIANT 1: Nested Team Group Cards Box Layout -->
         <div v-if="useNestedGroupInputs" class="space-y-4">
