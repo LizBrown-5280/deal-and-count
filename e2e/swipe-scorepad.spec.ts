@@ -76,3 +76,44 @@ test('quick-fill player buttons wrap on mobile and fit on desktop', async ({ pag
   expect(desktopLayout.scrollWidth).toBeLessThanOrEqual(desktopLayout.clientWidth)
   expect(desktopLayout.barWidth).toBeGreaterThan(0)
 })
+
+test('advancing rounds scrolls the active score column into view on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/swipe?pad=swipe')
+  await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+
+  const playerInputs = page.getByPlaceholder('Player Name')
+  await playerInputs.nth(0).fill('Alex')
+  await playerInputs.nth(1).fill('Sam')
+  await page.getByRole('button', { name: /START SCORING/ }).click()
+
+  const gridScroller = page.locator('main .overflow-x-auto')
+  for (let roundNumber = 1; roundNumber <= 5; roundNumber++) {
+    const firstPlayerRoundInput = page.locator('tbody tr').nth(0).locator('input[type="number"]').nth(roundNumber - 1)
+    const secondPlayerRoundInput = page.locator('tbody tr').nth(1).locator('input[type="number"]').nth(roundNumber - 1)
+    await firstPlayerRoundInput.fill('-10')
+    await secondPlayerRoundInput.fill('5')
+
+    if (roundNumber === 5) {
+      await gridScroller.evaluate(element => { element.scrollLeft = 0 })
+      const nextRoundHeader = gridScroller.locator('thead th').filter({ hasText: 'R6' })
+      const headerIsInitiallyOffscreen = await page.evaluate(() => {
+        const scroller = document.querySelector('main .overflow-x-auto')
+        const header = [...(scroller?.querySelectorAll('thead th') ?? [])].find(element => element.textContent?.trim() === 'R6')
+        if (!scroller || !header) return false
+        return header.getBoundingClientRect().right > scroller.getBoundingClientRect().right
+      })
+      expect(headerIsInitiallyOffscreen).toBe(true)
+
+      await page.getByRole('button', { name: 'Next Round' }).click()
+      await expect(page.getByText('Round 6 of 12')).toBeVisible()
+      await expect.poll(async () => nextRoundHeader.evaluate((header, scroller) => {
+        const headerBounds = header.getBoundingClientRect()
+        const scrollerBounds = scroller.getBoundingClientRect()
+        return headerBounds.left >= scrollerBounds.left && headerBounds.right <= scrollerBounds.right
+      }, await gridScroller.elementHandle())).toBe(true)
+    } else {
+      await page.getByRole('button', { name: 'Next Round' }).click()
+    }
+  }
+})

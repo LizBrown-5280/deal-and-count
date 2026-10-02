@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useGameSessionStore } from '@/stores/gameSession'
 import { useSwipeSettingsStore } from '@/stores/swipeSettings'
@@ -30,6 +30,17 @@ const isFirstRound = computed(() => currentRoundIndex.value === 1)
 const isLastRound = computed(() => currentRoundIndex.value === config.value.totalRounds)
 const isWinnerOverlayVisible = ref(false)
 const isAddPlayerModalVisible = ref(false)
+const roundHeaderElements = new Map<number, HTMLElement>()
+
+const setRoundHeaderRef = (element: unknown, roundNumber: number) => {
+  if (element instanceof HTMLElement) roundHeaderElements.set(roundNumber, element)
+  else roundHeaderElements.delete(roundNumber)
+}
+
+watch(currentRoundIndex, async roundNumber => {
+  await nextTick()
+  roundHeaderElements.get(roundNumber)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+})
 
 const compactNames = (names: string[]) => {
   const baseCounts = new Map<string, number>()
@@ -163,9 +174,27 @@ const handleInputUpdate = (roundNum: number, targetKey: string, event: Event) =>
   const target = event.target as HTMLInputElement
   const val = target.value === '' ? null : parseInt(target.value, 10)
   sessionStore.updateCellScore(roundNum, targetKey, val)
+  clearResolvedRoundErrors()
 }
 
 const activeErrors = ref<string[]>([])
+
+const clearResolvedRoundErrors = () => {
+  if (activeErrors.value.length === 0) return
+
+  const activeRound = rounds.value.find(round => round.roundNumber === currentRoundIndex.value)
+  if (!activeRound) return
+
+  const scores = Object.values(activeRound.scores)
+  const hasWinner = config.value.mode !== 'swipe' || scores.some(score => score === 0 || score === -10)
+  const hasEmptyCells = scores.some(score => score === null || score === undefined)
+
+  activeErrors.value = activeErrors.value.filter(error => {
+    if (error === 'A winner must be chosen') return !hasWinner
+    if (error === 'All scores must be entered') return hasEmptyCells
+    return true
+  })
+}
 
 const validateCurrentRound = (): boolean => {
   const errors: string[] = []
@@ -218,6 +247,7 @@ const triggerQuickFill = (targetKey: string) => {
   })
 
   sessionStore.updateCellScore(currentRoundNum, targetKey, amount)
+  clearResolvedRoundErrors()
 }
 
 const toggleQuickFillValue = () => {
@@ -321,6 +351,7 @@ const toggleQuickFillValue = () => {
                 <th
                   v-for="r in rounds"
                   :key="r.roundNumber"
+                  :ref="element => setRoundHeaderRef(element, r.roundNumber)"
                   :class="[
                     'score-round-column p-3 text-center border-r border-slate-700/30 w-16 text-xs font-black select-none',
                     currentRoundIndex === r.roundNumber ? 'bg-teal-950 text-teal-400' : 'opacity-40'

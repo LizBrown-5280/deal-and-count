@@ -72,6 +72,58 @@ describe('AceScorePad end-game workflows', () => {
     wrapper.unmount()
   })
 
+  it('clears round validation messages independently as scores satisfy each condition', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useGameSessionStore()
+    store.initializeSession(config, ['Alex', 'Sam'])
+
+    const wrapper = mountScorePad(pinia)
+    await wrapper.findAll('button').find(button => button.text().startsWith('Next Round'))?.trigger('click')
+    expect(wrapper.text()).toContain('A winner must be chosen')
+    expect(wrapper.text()).toContain('All scores must be entered')
+
+    const firstPlayerInputs = wrapper.findAll('tbody tr')[0]?.findAll('input[type="number"]')
+    const secondPlayerInputs = wrapper.findAll('tbody tr')[1]?.findAll('input[type="number"]')
+    await firstPlayerInputs?.[0]?.setValue('-10')
+
+    expect(wrapper.text()).not.toContain('A winner must be chosen')
+    expect(wrapper.text()).toContain('All scores must be entered')
+
+    await secondPlayerInputs?.[0]?.setValue('5')
+    expect(wrapper.text()).not.toContain('All scores must be entered')
+    wrapper.unmount()
+  })
+
+  it('clears final-round validation messages as the See Final Scores column is corrected', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useGameSessionStore()
+    store.initializeSession(config, ['Alex', 'Sam'])
+    prepareRound(1)
+    store.completeCurrentRound()
+    prepareRound(2)
+    store.completeCurrentRound()
+    const finalRound = store.rounds.find(round => round.roundNumber === 3)
+    if (finalRound) Object.assign(finalRound.scores, { '1': 5, '2': null })
+
+    const wrapper = mountScorePad(pinia)
+    await wrapper.findAll('button').find(button => button.text() === 'See Final Scores')?.trigger('click')
+    expect(wrapper.text()).toContain('A winner must be chosen')
+    expect(wrapper.text()).toContain('All scores must be entered')
+
+    const firstPlayerInputs = wrapper.findAll('tbody tr')[0]?.findAll('input[type="number"]')
+    const secondPlayerInputs = wrapper.findAll('tbody tr')[1]?.findAll('input[type="number"]')
+    await firstPlayerInputs?.[2]?.setValue('-10')
+    expect(wrapper.text()).not.toContain('A winner must be chosen')
+    expect(wrapper.text()).toContain('All scores must be entered')
+
+    await secondPlayerInputs?.[2]?.setValue('5')
+    expect(wrapper.text()).not.toContain('All scores must be entered')
+    expect(store.isCompleted).toBe(false)
+    wrapper.unmount()
+  })
+
   it('renders completed sessions as read-only scorepads', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)

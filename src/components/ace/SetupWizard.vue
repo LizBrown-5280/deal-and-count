@@ -104,6 +104,10 @@ const countEnteredPlayers = () => {
   return flatPlayers.value.filter(name => name.trim()).length
 }
 
+const canAddNamedPlayers = computed(() => {
+  return effectiveMaxPlayers.value === null || countEnteredPlayers() < effectiveMaxPlayers.value
+})
+
 const countPlayerInputSlots = () => {
   if (useNestedGroupInputs.value) {
     return groupEntries.value.reduce((count, group) => count + group.players.length, 0)
@@ -349,7 +353,7 @@ const handleSubmit = () => {
       <h3 class="text-xs font-black text-slate-300 uppercase tracking-wider">Score Page Setup</h3>
     </div>
 
-    <form @submit.prevent="handleSubmit" class="space-y-5">
+    <form autocomplete="off" @submit.prevent="handleSubmit" class="space-y-5">
 
       <!-- QUESTION 1: Scoring Type Framework -->
       <div v-if="!isSettingHidden('scoringFramework')" class="space-y-1.5">
@@ -544,7 +548,7 @@ const handleSubmit = () => {
             </div>
 
             <div class="pt-0.5">
-              <button type="button" @click="addPlayerToGroup(gIdx)" class="text-[10px] text-slate-400 hover:text-slate-300 font-bold uppercase tracking-widest pt-1">+ Add Player to Group</button>
+              <button v-if="canAddNamedPlayers" type="button" @click="addPlayerToGroup(gIdx)" class="text-[10px] text-slate-400 hover:text-slate-300 font-bold uppercase tracking-widest pt-1">+ Add Player to Group</button>
             </div>
           </div>
         </div>
@@ -558,7 +562,7 @@ const handleSubmit = () => {
             <input v-model="flatPlayers[index]" :ref="element => setFlatPlayerInputRef(element, index)" type="text" enterkeyhint="next" placeholder="Player Name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeFlatPlayer(index)" @keydown="handleFlatPlayerKeydown($event, index)" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none placeholder-slate-600" />
             <button type="button" @keydown="handleFlatPlayerRemoveKeydown($event, index)" @click="removeFlatPlayer(index)" class="text-slate-500 hover:text-rose-400 text-xs px-1">✕</button>
           </div>
-          <button type="button" @click="addFlatPlayerAndFocus" class="text-xs text-blue-400 font-extrabold hover:text-blue-300 uppercase tracking-wide cursor-pointer">+ Add Player</button>
+          <button v-if="canAddNamedPlayers" type="button" @click="addFlatPlayerAndFocus" class="text-xs text-blue-400 font-extrabold hover:text-blue-300 uppercase tracking-wide cursor-pointer">+ Add Player</button>
         </div>
         <p v-if="playerValidationMessage" class="text-xs font-bold text-rose-400" role="alert">
           {{ playerValidationMessage }}

@@ -173,6 +173,43 @@ describe('SetupWizardPanel keyboard player entry', () => {
     expect(wrapper.get('[role="alert"]').text()).toBe('Max players added')
   })
 
+  it('hides Add Player after the configured number of names have been entered', async () => {
+    const wrapper = mountSetup()
+    const maxPlayersInput = wrapper.findAll('label').find(label => label.text().includes('Max Players'))?.get('input')
+    await maxPlayersInput?.setValue('3')
+
+    const addPlayerButton = wrapper.findAll('button').find(button => button.text() === '+ Add Player')
+    await addPlayerButton?.trigger('click')
+    await flatPlayerInputs(wrapper)[0]?.setValue('Alex')
+    await flatPlayerInputs(wrapper)[1]?.setValue('Sam')
+    await flatPlayerInputs(wrapper)[2]?.setValue('Taylor')
+
+    expect(wrapper.findAll('button').some(button => button.text() === '+ Add Player')).toBe(false)
+  })
+
+  it('hides every grouped Add Player control when the configured number of names have been entered', async () => {
+    const wrapper = mountSetup()
+    await wrapper.findAll('button').find(button => button.text() === 'GROUP SCORING')?.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'SINGLE GROUP INPUT')?.trigger('click')
+
+    const maxPlayersInput = wrapper.findAll('label').find(label => label.text().includes('Max Players'))?.get('input')
+    await maxPlayersInput?.setValue('4')
+    const playerInputs = flatPlayerInputs(wrapper)
+    await playerInputs[0]?.setValue('Alex')
+    await playerInputs[1]?.setValue('Sam')
+    await playerInputs[2]?.setValue('Taylor')
+    await playerInputs[3]?.setValue('Jordan')
+
+    expect(wrapper.findAll('button').some(button => button.text() === '+ Add Player to Group')).toBe(false)
+  })
+
+  it('opts the setup form and player-name fields out of browser autofill', () => {
+    const wrapper = mountSetup()
+
+    expect(wrapper.get('form').attributes('autocomplete')).toBe('off')
+    expect(flatPlayerInputs(wrapper).every(input => input.attributes('autocomplete') === 'off')).toBe(true)
+  })
+
   it('shows the limit warning when leaving Max Players after lowering it below existing roster slots', async () => {
     const wrapper = mountSetup()
     const addPlayerButton = wrapper.findAll('button').find(button => button.text() === '+ Add Player')
