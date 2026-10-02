@@ -269,8 +269,8 @@ const toggleQuickFillValue = () => {
 
     <template v-else>
       <!-- 👑 Winner Quick Fill Row (Only unfolds if active mode config allows it) -->
-      <section v-if="config.useQuickFill && !props.readOnly" class="score-quickfill w-full bg-slate-800/40 border-b border-slate-700/30 px-4 py-3">
-      <div class="max-w-xl mx-auto">
+      <section v-if="config.useQuickFill && !props.readOnly" class="score-quickfill w-full overflow-hidden bg-slate-800/40 border-b border-slate-700/30 px-4 py-3">
+      <div class="mx-auto w-fit max-w-full">
          <div class="flex items-center space-x-3 mb-2">
           <span class="text-[10px] font-black tracking-wider text-slate-400 uppercase">
             Winner Quick Fill
@@ -285,13 +285,13 @@ const toggleQuickFillValue = () => {
             <span class="text-slate-500 font-normal">🔄</span>
           </button>
         </div>
-        <div class="grid grid-cols-2 gap-2 sm:flex sm:overflow-x-auto pb-1">
+        <div class="flex max-w-full flex-wrap gap-2 pb-1">
 
           <button
             v-for="row in rowsToRender"
             :key="row.key"
             @click="triggerQuickFill(row.key)"
-            class="min-w-0 bg-slate-800 border border-slate-600/70 hover:border-teal-500 rounded-xl px-3 py-2 text-xs font-black text-slate-200 active:scale-95 transition-all shadow flex items-center space-x-1.5 cursor-pointer sm:flex-shrink-0 sm:px-4"
+            class="w-[100px] min-w-[100px] max-w-[100px] shrink-0 bg-slate-800 border border-slate-600/70 hover:border-teal-500 rounded-xl px-2 py-2 text-xs font-black text-slate-200 active:scale-95 transition-all shadow flex items-center space-x-1.5 cursor-pointer"
           >
             <span>👑</span>
             <span class="truncate">{{ row.compactDisplayName }}</span>
