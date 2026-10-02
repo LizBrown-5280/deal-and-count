@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { nextLeaderboardMessage } from '@/content/leaderboardMessages'
+
+const { thankYou, farewell } = nextLeaderboardMessage()
+
 interface LeaderboardEntry {
   displayName: string
   totalScore: number
@@ -49,8 +53,8 @@ const emit = defineEmits<{
           </div>
 
           <div class="text-center pt-4 pb-12 space-y-2">
-            <p class="text-sm font-black italic text-slate-400">&ldquo;Thank you for filling the table with laughs!&rdquo;</p>
-            <p class="text-[9px] font-bold text-slate-600 uppercase tracking-widest">Until the next shuffle • Good night</p>
+            <p class="text-sm font-black italic text-slate-400">&ldquo;{{ thankYou }}&rdquo;</p>
+            <p class="text-[9px] font-bold text-slate-600 uppercase tracking-widest">{{ farewell }}</p>
           </div>
         </div>
       </div>
@@ -75,7 +79,7 @@ const emit = defineEmits<{
 }
 
 .animate-marquee-roll {
-  animation: marqueeRoll 24.2s linear infinite;
+  animation: marqueeRoll 22s linear infinite;
 }
 
 @keyframes fadeIn {

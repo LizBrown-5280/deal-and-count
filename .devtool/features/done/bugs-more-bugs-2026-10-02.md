@@ -1,15 +1,15 @@
 ---
 id: "bugs-more-bugs-2026-10-02"
-status: "in-progress"
+status: "done"
 priority: "medium"
 assignee: null
 epic: null
 dueDate: null
 created: "2026-10-02T20:31:34.567Z"
-modified: "2026-10-02T22:16:36.000Z"
-completedAt: null
+modified: "2026-10-02T22:20:14.545Z"
+completedAt: "2026-10-02T22:20:14.545Z"
 labels: []
-order: "a0"
+order: "Zu"
 ---
 # Bugs: More bugs
 
