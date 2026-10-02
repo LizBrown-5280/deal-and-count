@@ -65,4 +65,44 @@ describe('SetupWizardPanel keyboard player entry', () => {
 
     expect(wrapper.emitted('complete')?.[0]?.[0]).toMatchObject({ playerNames: ['Alex', 'Sam'] })
   })
+
+  it('submits grouped individual scoring with block seating', async () => {
+    const wrapper = mountSetup()
+    await wrapper.findAll('button').find(button => button.text() === 'GROUP SCORING')?.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'SITTING TOGETHER (BLOCK)')?.trigger('click')
+
+    const inputs = flatPlayerInputs(wrapper)
+    await inputs[0]?.setValue('Alex')
+    await inputs[2]?.setValue('Sam')
+    await wrapper.get('button[type="submit"]').trigger('submit')
+
+    expect(wrapper.emitted('complete')?.[0]?.[0]).toMatchObject({
+      config: { reportingMode: 'individual_inputs', groupingStyle: 'block_seats', totalGroups: 2 },
+      playerNames: ['Alex', 'Sam'],
+      structuredGroups: [
+        { id: 'g1', name: 'Group 1', players: ['Alex'] },
+        { id: 'g2', name: 'Group 2', players: ['Sam'] }
+      ]
+    })
+  })
+
+  it('submits shared group scoring with the entered group rosters', async () => {
+    const wrapper = mountSetup()
+    await wrapper.findAll('button').find(button => button.text() === 'GROUP SCORING')?.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'SINGLE GROUP INPUT')?.trigger('click')
+
+    const inputs = flatPlayerInputs(wrapper)
+    await inputs[0]?.setValue('Alex')
+    await inputs[2]?.setValue('Sam')
+    await wrapper.get('button[type="submit"]').trigger('submit')
+
+    expect(wrapper.emitted('complete')?.[0]?.[0]).toMatchObject({
+      config: { reportingMode: 'shared_team_input', groupingStyle: 'alternating_seats', totalGroups: 2 },
+      playerNames: ['Alex', 'Sam'],
+      structuredGroups: [
+        { name: 'Group 1', players: ['Alex'] },
+        { name: 'Group 2', players: ['Sam'] }
+      ]
+    })
+  })
 })

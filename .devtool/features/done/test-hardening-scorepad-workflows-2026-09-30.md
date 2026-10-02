@@ -1,13 +1,13 @@
 ---
 id: "test-hardening-scorepad-workflows-2026-09-30"
-status: "in-progress"
+status: "done"
 priority: "high"
 assignee: null
 epic: null
 dueDate: null
 created: "2026-09-30T21:58:00.000Z"
-modified: "2026-09-30T22:02:44.000Z"
-completedAt: null
+modified: "2026-10-02T16:38:06.000Z"
+completedAt: "2026-10-02T16:38:06.000Z"
 labels: ["testing", "quality"]
 order: "a0"
 ---
@@ -27,14 +27,13 @@ Protect the scorepad workflows that carry the most user risk with focused compon
 
 Progress:
 
-- Added five SetupWizardPanel interaction tests covering Enter-to-add, empty-row cleanup, X-button navigation, Add Player focus, and submit cleanup.
-- Full suite now passes 18 tests.
-- Added three AceScorePad component tests covering final-score completion, missing-score validation, and completed-session read-only rendering.
-- Full suite now passes 22 tests.
-- Added early End Game confirmation and winner-overlay-to-tally-book transition coverage.
-- Full suite now passes 24 tests.
-- Browser smoke coverage was not added because no browser test runner is installed in this repository; the observable component and store flows are covered instead.
+- Added SetupWizardPanel coverage for continuous keyboard entry, empty-row cleanup, X-button navigation, Add Player focus, submit cleanup, block-seated individual scoring, and shared-team group scoring.
+- Added AceScorePad coverage for final-round completion and validation, early End Game confirmation, winner-overlay transition, and completed-session read-only behavior.
+- Added a Playwright browser smoke test covering Swipe setup, score entry, pause, resume, and preservation of saved round values.
+- Full unit suite passes: 40 tests across 9 files.
+- Browser smoke passes: 1 Playwright test.
+- Type-check, Oxlint, ESLint, and production build all pass.
 
 ## Notes
 
-Start with component interaction tests. Add browser coverage after the high-risk setup and completion paths are protected.
+Playwright reports and test results are ignored by Git.

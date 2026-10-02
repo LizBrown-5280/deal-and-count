@@ -34,7 +34,7 @@ const requestEndGame = async (wrapper: ReturnType<typeof mountScorePad>) => {
 }
 
 describe('Canasta scorepad completion', () => {
-  it('requires confirmation, emits completion, and reveals the higher-scoring team', async () => {
+  it('requires confirmation and shows ranked standings without a winner reveal when ended early', async () => {
     const wrapper = mountScorePad(1200, 850)
     await requestEndGame(wrapper)
 
@@ -44,8 +44,11 @@ describe('Canasta scorepad completion', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.emitted('complete')).toHaveLength(1)
-    expect(wrapper.findComponent(FinalWinnerPanel).props('winnerName')).toBe('North')
-    expect(wrapper.findComponent(FinalWinnerPanel).props('winnerScore')).toBe(1200)
+    expect(wrapper.findComponent(FinalWinnerPanel).exists()).toBe(false)
+    expect(wrapper.findComponent(FinalLeaderBoard).props('entries')).toEqual([
+      { displayName: 'North', totalScore: 1200 },
+      { displayName: 'South', totalScore: 850 },
+    ])
     wrapper.unmount()
   })
 
@@ -63,12 +66,10 @@ describe('Canasta scorepad completion', () => {
     wrapper.unmount()
   })
 
-  it('returns to the Canasta page shelf after closing final standings', async () => {
+  it('returns to the Canasta page shelf after closing early-end standings', async () => {
     const wrapper = mountScorePad(600, 300)
     await requestEndGame(wrapper)
     wrapper.findComponent(ConfirmationModal).vm.$emit('choice', 'confirm')
-    await wrapper.vm.$nextTick()
-    wrapper.findComponent(FinalWinnerPanel).vm.$emit('finished')
     await wrapper.vm.$nextTick()
     wrapper.findComponent(FinalLeaderBoard).vm.$emit('finish')
 

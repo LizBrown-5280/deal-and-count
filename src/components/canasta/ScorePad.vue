@@ -73,13 +73,11 @@ const standings = computed(() => [
 ].sort((first, second) => second.totalScore - first.totalScore))
 
 const winner = computed(() => standings.value[0])
-const isTied = computed(() => standings.value[0]?.totalScore === standings.value[1]?.totalScore)
 
 const confirmEndGame = (choice: 'confirm' | 'cancel') => {
   if (choice !== 'confirm') return
   emit('complete')
-  if (isTied.value) isLeaderBoardVisible.value = true
-  else isWinnerOverlayVisible.value = true
+  isLeaderBoardVisible.value = true
 }
 
 const showFinalStandings = () => {
