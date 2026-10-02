@@ -35,6 +35,24 @@ describe('SetupWizardPanel keyboard player entry', () => {
     expect(document.activeElement).toBe(wrapper.get('button[type="submit"]').element)
   })
 
+  it('removes all empty player rows when tabbing forward from an empty row X', async () => {
+    const wrapper = mountSetup()
+    const addPlayerButton = wrapper.findAll('button').find(button => button.text() === '+ Add Player')
+    await addPlayerButton?.trigger('click')
+    await addPlayerButton?.trigger('click')
+    await addPlayerButton?.trigger('click')
+    await addPlayerButton?.trigger('click')
+    await flatPlayerInputs(wrapper)[0]?.setValue('Alex')
+    await flatPlayerInputs(wrapper)[1]?.setValue('Sam')
+
+    const removeButtons = wrapper.findAll('button').filter(button => button.text() === '✕')
+    await removeButtons[2]?.trigger('keydown', { key: 'Tab' })
+
+    expect(flatPlayerInputs(wrapper)).toHaveLength(2)
+    expect(flatPlayerInputs(wrapper).map(input => (input.element as HTMLInputElement).value)).toEqual(['Alex', 'Sam'])
+    expect(document.activeElement).toBe(wrapper.get('button[type="submit"]').element)
+  })
+
   it('allows Tab from a filled X to continue to Add Player', async () => {
     const wrapper = mountSetup()
     await enterPlayers(wrapper, ['Alex', 'Sam'])

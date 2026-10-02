@@ -6,7 +6,7 @@ assignee: null
 epic: null
 dueDate: null
 created: "2026-10-02T16:51:02.304Z"
-modified: "2026-10-02T17:32:48.000Z"
+modified: "2026-10-02T19:18:08.000Z"
 completedAt: "2026-10-02T17:07:35.000Z"
 labels: []
 order: "a0"
@@ -25,4 +25,5 @@ For ACE, when max is set to a number only allow that many players to be added. T
 - ACE shows a max beside Players only when a limit is configured; configured limits apply to flat and grouped input slots.
 - Add Player stays enabled at the cap, shows "Max players added" only after an add attempt, and works again after a slot is removed.
 - Leaving Max Players reports when an existing roster exceeds the new limit; Start Scoring also blocks over-limit rosters with the same message.
-- Validation passed: 47 unit tests, 1 browser smoke test, type-check, Oxlint, ESLint, and production build.
+- Tabbing from the X on an empty flat player row removes all empty flat rows at once and moves focus to Start Scoring; clicking an X still removes only that row.
+- Validation passed: 48 unit tests, 1 browser smoke test, type-check, Oxlint, ESLint, and production build. The empty-row follow-up also passes type-check and focused lint.

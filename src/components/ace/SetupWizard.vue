@@ -236,13 +236,19 @@ const removeFlatPlayer = (index: number) => {
   void nextTick(() => startScoringButton.value?.focus())
 }
 
+const removeEmptyFlatPlayers = () => {
+  flatPlayers.value = flatPlayers.value.filter(name => name.trim())
+  playerValidationMessage.value = ''
+  void nextTick(() => startScoringButton.value?.focus())
+}
+
 const handleFlatPlayerRemoveKeydown = (event: KeyboardEvent, index: number) => {
   if (event.key !== 'Tab' && event.key !== 'Enter') return
 
   if (flatPlayers.value[index]?.trim()) return
 
   event.preventDefault()
-  removeFlatPlayer(index)
+  removeEmptyFlatPlayers()
 }
 
 onMounted(() => {
