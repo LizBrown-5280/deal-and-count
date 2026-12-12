@@ -1,13 +1,13 @@
 ---
 id: "prepare-flutter-android-workstation-2026-10-02"
-status: "backlog"
+status: "done"
 priority: "medium"
 assignee: null
 epic: "plan-flutter-android-port-ace-swipe-2026-10-02"
 dueDate: null
 created: "2026-10-02T22:12:00.000Z"
-modified: "2026-10-02T22:12:00.000Z"
-completedAt: null
+modified: "2026-10-03T19:16:02.000Z"
+completedAt: "2026-10-03T19:16:02.000Z"
 labels: ["android", "flutter", "setup"]
 order: "aB"
 ---

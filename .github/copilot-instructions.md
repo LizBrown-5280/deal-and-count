@@ -15,3 +15,12 @@
 - ACE is the standalone configurable scorepad engine.
 - Swipe is the first ACE preset; future games may add additional presets.
 - Do not apply Swipe-specific validation rules to ACE or future presets.
+
+## Ticket and Release Workflow
+
+- When asked whether a ticket is complete, check its acceptance criteria against the implementation and relevant validation results.
+- If all acceptance criteria are satisfied, update the card to `status: "done"`, set `completedAt` and `modified`, and move it into `.devtool/features/done/`. If a release was also requested, do this before staging so the completion state ships with the implementation.
+- If any criteria remain unmet or unverified, leave the card in its current column and report what remains; do not mark it done just because a release was requested.
+- A request to check or mark a ticket done does not by itself authorize a commit, push, version bump, or deployment; perform those only when separately requested.
+- Include every feature card newly created during the current work in the release commit; feature cards are tracked project work, not disposable notes.
+- Leave pre-existing unrelated cards unchanged and unstaged unless the user explicitly asks to ship all board changes.

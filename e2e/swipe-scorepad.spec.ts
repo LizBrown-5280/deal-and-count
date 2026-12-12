@@ -25,6 +25,42 @@ test('Swipe setup, score entry, pause, and resume preserve scores', async ({ pag
   await expect(secondPlayerScores.nth(0)).toHaveValue('5')
 })
 
+test('score controls prioritize the next round on mobile and retain desktop order', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/swipe?pad=swipe')
+  await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+  await page.getByPlaceholder('Player Name').nth(0).fill('Alex')
+  await page.getByPlaceholder('Player Name').nth(1).fill('Sam')
+  await page.getByRole('button', { name: /START SCORING/ }).click()
+
+  const next = page.getByRole('button', { name: 'Next Round' })
+  const pause = page.getByRole('button', { name: 'Pause Game' })
+  const cancel = page.getByRole('button', { name: 'Cancel Game' })
+  const mobileNext = await next.boundingBox()
+  const mobilePause = await pause.boundingBox()
+  const mobileCancel = await cancel.boundingBox()
+  expect(mobileNext!.y + mobileNext!.height).toBeLessThan(mobilePause!.y)
+  expect(mobilePause!.y + mobilePause!.height).toBeLessThan(mobileCancel!.y)
+  await expect(page.locator('.score-footer-actions > button')).toHaveText([
+    /Next Round/, 'Pause Game', 'Cancel Game'
+  ])
+
+  await page.locator('tbody tr').nth(0).locator('input[type="number"]').nth(0).fill('-10')
+  await page.locator('tbody tr').nth(1).locator('input[type="number"]').nth(0).fill('5')
+  await next.click()
+  const end = page.getByRole('button', { name: 'End Game' })
+  expect((await pause.boundingBox())!.y).toBeLessThan((await end.boundingBox())!.y)
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const desktopNext = await next.boundingBox()
+  const desktopPause = await pause.boundingBox()
+  const desktopEnd = await end.boundingBox()
+  expect(desktopEnd!.y + desktopEnd!.height / 2).toBeCloseTo(desktopPause!.y + desktopPause!.height / 2)
+  expect(desktopPause!.y + desktopPause!.height / 2).toBeCloseTo(desktopNext!.y + desktopNext!.height / 2)
+  expect(desktopEnd!.x + desktopEnd!.width).toBeLessThan(desktopPause!.x)
+  expect(desktopPause!.x + desktopPause!.width).toBeLessThan(desktopNext!.x)
+})
+
 test('quick-fill player buttons wrap on mobile and fit on desktop', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/swipe?pad=swipe')

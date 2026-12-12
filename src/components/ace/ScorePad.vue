@@ -470,25 +470,7 @@ const toggleQuickFillValue = () => {
             </template>
           </p>
 
-          <div v-if="!props.readOnly" class="score-footer-actions flex flex-wrap items-center justify-end gap-2">
-            <button
-              v-if="!isLastRound"
-              type="button"
-              @click="isFirstRound ? emit('quit') : requestEndGame()"
-              :class="isFirstRound
-                ? 'rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 shadow-lg transition-all hover:border-slate-500 hover:bg-slate-700 active:scale-95 cursor-pointer'
-                : 'rounded-xl border border-rose-500/50 bg-rose-950/40 px-4 py-3 text-xs font-black uppercase tracking-wider text-rose-300 shadow-lg transition-all hover:border-rose-400 hover:bg-rose-900/60 active:scale-95 cursor-pointer'"
-            >
-              {{ isFirstRound ? 'Cancel Game' : 'End Game' }}
-            </button>
-            <button
-              v-if="!isLastRound"
-              type="button"
-              @click="emit('quit')"
-              class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 shadow-lg transition-all hover:border-slate-500 hover:bg-slate-700 active:scale-95 cursor-pointer"
-            >
-              Pause Game
-            </button>
+          <div v-if="!props.readOnly" class="score-footer-actions flex flex-row-reverse flex-wrap items-center justify-start gap-2">
             <button
               v-if="!isLastRound"
               @click="advanceToNextRound"
@@ -504,6 +486,24 @@ const toggleQuickFillValue = () => {
               class="rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-6 py-3 text-xs font-black uppercase tracking-wider text-white shadow-lg transition-all active:scale-95 cursor-pointer"
             >
               See Final Scores
+            </button>
+            <button
+              v-if="!isLastRound"
+              type="button"
+              @click="emit('quit')"
+              class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 shadow-lg transition-all hover:border-slate-500 hover:bg-slate-700 active:scale-95 cursor-pointer"
+            >
+              Pause Game
+            </button>
+            <button
+              v-if="!isLastRound"
+              type="button"
+              @click="isFirstRound ? emit('quit') : requestEndGame()"
+              :class="isFirstRound
+                ? 'rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 shadow-lg transition-all hover:border-slate-500 hover:bg-slate-700 active:scale-95 cursor-pointer'
+                : 'rounded-xl border border-rose-500/50 bg-rose-950/40 px-4 py-3 text-xs font-black uppercase tracking-wider text-rose-300 shadow-lg transition-all hover:border-rose-400 hover:bg-rose-900/60 active:scale-95 cursor-pointer'"
+            >
+              {{ isFirstRound ? 'Cancel Game' : 'End Game' }}
             </button>
           </div>
           <button
