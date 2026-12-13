@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useGameSessionStore } from '@/stores/gameSession'
+import { useGameSessionStore, type PlayerPosition, type PlayerUpdatePosition } from '@/stores/gameSession'
 import { useSwipeSettingsStore } from '@/stores/swipeSettings'
 import ConfirmationModal from '@/components/ConfirmationModal.vue'
 import FinalLeaderBoard from '@/components/FinalLeaderBoard.vue'
 import FinalWinnerPanel from '@/components/FinalWinnerPanel.vue'
 import AddLatePlayerModal from '@/components/ace/AddLatePlayerModal.vue'
+import StartingPlayerModal from '@/components/ace/StartingPlayerModal.vue'
 
 
 const emit = defineEmits<{
@@ -22,7 +23,7 @@ const props = defineProps<{
 const sessionStore = useGameSessionStore()
 const settingsStore = useSwipeSettingsStore()
 
-const { players, rounds, config, playerPlacements, individualTotals, teamTotals, starterTrackingByRound, currentRoundIndex } = storeToRefs(sessionStore)
+const { players, rounds, config, playerPlacements, individualTotals, teamTotals, starterTrackingByRound, firstStarterSeatIndex, currentRoundIndex, completedRounds } = storeToRefs(sessionStore)
 const { settings } = storeToRefs(settingsStore)
 const isLeaderBoardVisible = ref(false)
 const isEndGameConfirmationVisible = ref(false)
@@ -30,7 +31,43 @@ const isFirstRound = computed(() => currentRoundIndex.value === 1)
 const isLastRound = computed(() => currentRoundIndex.value === config.value.totalRounds)
 const isWinnerOverlayVisible = ref(false)
 const isAddPlayerModalVisible = ref(false)
+const isPlayerDetailsVisible = ref(false)
+const isStartingPlayerModalVisible = ref(false)
+const starterNotice = ref('')
+const selectedSeatIndex = ref<number | null>(null)
+const selectedPlayer = computed(() => players.value.find(player => player.seatIndex === selectedSeatIndex.value) ?? null)
+const hasIndividualPlayers = computed(() =>
+  config.value.reportingMode === 'individual_inputs' && config.value.groupingStyle === 'single_person_scoring'
+)
+const playerNameTooltip = ref<{ name: string; left: number; top: number; above: boolean } | null>(null)
 const roundHeaderElements = new Map<number, HTMLElement>()
+
+const hidePlayerNameTooltip = () => { playerNameTooltip.value = null }
+
+const showPlayerNameTooltip = (event: Event, name: string) => {
+  if (event.type === 'pointerenter' && (event as PointerEvent).pointerType !== 'mouse') return
+  if (!(event.currentTarget instanceof HTMLElement)) return
+
+  const bounds = event.currentTarget.getBoundingClientRect()
+  const maxWidth = Math.min(320, window.innerWidth - 16)
+  const above = bounds.bottom + 120 > window.innerHeight && bounds.top > 120
+  playerNameTooltip.value = {
+    name,
+    left: Math.max(8, Math.min(bounds.left, window.innerWidth - maxWidth - 8)),
+    top: above ? bounds.top - 8 : bounds.bottom + 8,
+    above
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('scroll', hidePlayerNameTooltip, true)
+  window.addEventListener('resize', hidePlayerNameTooltip)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', hidePlayerNameTooltip, true)
+  window.removeEventListener('resize', hidePlayerNameTooltip)
+})
 
 const setRoundHeaderRef = (element: unknown, roundNumber: number) => {
   if (element instanceof HTMLElement) roundHeaderElements.set(roundNumber, element)
@@ -63,6 +100,9 @@ const compactNames = (names: string[]) => {
   }))
 }
 
+const teamNamePrefix = (teamId: number, name: string | undefined) =>
+  name === `Team ${teamId}` ? '' : 'Team: '
+
 const rowsToRender = computed(() => {
   if (config.value.reportingMode === 'individual_inputs') {
     const compactNameMap = compactNames(players.value.map(player => player.playerName))
@@ -92,11 +132,12 @@ const rowsToRender = computed(() => {
       const teamId = parseInt(teamIdStr, 10)
       const playerList = teamsMap[teamId] || [] // FIX: Fallback to safe array
       const compactNameMap = compactNames(playerList)
+      const prefix = teamNamePrefix(teamId, playerList[0])
 
       return {
         key: `team_${teamId}`,
-        displayName: `Team ${teamId}: ${playerList.join(' & ')}`,
-        compactDisplayName: `Team ${teamId}: ${playerList.map(name => compactNameMap.get(name) || name).join(' & ')}`,
+        displayName: `${prefix}${playerList.join(' & ')}`,
+        compactDisplayName: `${prefix}${playerList.map((name, index) => index === 0 && !prefix ? name : compactNameMap.get(name) || name).join(' & ')}`,
         isGroupRow: true,
         rank: '—',
         totalScore: teamTotals.value[teamId] || 0,
@@ -107,11 +148,33 @@ const rowsToRender = computed(() => {
 })
 
 const standings = computed(() => {
-  return [...rowsToRender.value]
+  const entries = hasIndividualPlayers.value
+    ? rowsToRender.value
+    : [...new Set(players.value.map(player => player.assignedTeamId))].map(teamId => {
+      const teamPlayers = players.value.filter(player => player.assignedTeamId === teamId)
+      const firstPlayer = teamPlayers[0]
+      const sharedScore = config.value.reportingMode === 'shared_team_input'
+      const teamName = sharedScore ? firstPlayer?.playerName : firstPlayer?.teamName
+      return {
+        displayName: teamName ? `Team: ${teamName}` : `Team ${teamId}`,
+        marqueeName: teamName ? `${teamNamePrefix(teamId, teamName)}${teamName}` : `Team ${teamId}`,
+        totalScore: teamTotals.value[teamId] ?? 0,
+        members: sharedScore
+          ? [...(firstPlayer?.teamMembers ?? []), ...teamPlayers.slice(1).map(player => player.playerName)]
+          : teamPlayers.map(player => player.playerName),
+      }
+    })
+  return [...entries]
     .sort((first, second) => config.value.winCondition === 'lowest_wins'
       ? first.totalScore - second.totalScore
       : second.totalScore - first.totalScore)
 })
+
+const leaderboardEntries = computed(() => standings.value.map(entry => {
+  if (!('marqueeName' in entry)) return entry
+  const { marqueeName, ...rest } = entry
+  return { ...rest, displayName: marqueeName }
+}))
 
 const canAddLatePlayer = computed(() => !props.readOnly && (
   config.value.groupingStyle !== 'alternating_seats'
@@ -119,17 +182,38 @@ const canAddLatePlayer = computed(() => !props.readOnly && (
 
 const groupNames = computed(() => {
   const groups = new Set(players.value.map(player => player.assignedTeamId))
-  return [...groups].sort((a, b) => a - b).map(groupId => `Group ${groupId}`)
+  return [...groups].sort((a, b) => a - b).map(groupId => `Team ${groupId}`)
 })
 
 const handleAddLatePlayer = (payload: {
   playerName: string
-  afterSeatIndex: number | null
+  afterSeatIndex: PlayerPosition
   joinCurrentRound: boolean
-  previousScoreMode: 'blank' | 'median'
+  previousScoreMode: 'blank' | 'average'
   groupIndex: number | null
 }) => {
   sessionStore.addLatePlayer(payload)
+}
+
+const handleUpdatePlayer = (payload: { seatIndex: number; playerName: string; position: PlayerUpdatePosition }) => {
+  sessionStore.updatePlayer(payload.seatIndex, payload.playerName, payload.position)
+  starterNotice.value = ''
+}
+
+const handleDeletePlayer = (seatIndex: number) => {
+  const replacementStarter = sessionStore.deletePlayer(seatIndex)
+  starterNotice.value = replacementStarter ? `${replacementStarter.playerName} now starts this round.` : ''
+  clearResolvedRoundErrors()
+}
+
+const handleStarterUpdate = (seatIndex: number) => {
+  sessionStore.setFirstStarter(seatIndex)
+  starterNotice.value = ''
+}
+
+const focusStarterButton = async () => {
+  await nextTick()
+  document.querySelector<HTMLButtonElement>('[data-starter-control]')?.focus()
 }
 
 const requestEndGame = () => {
@@ -271,12 +355,39 @@ const toggleQuickFillValue = () => {
 
 <template>
   <div class="flex-1 flex flex-col justify-between select-none">
+    <Teleport to="body">
+      <div
+        v-if="playerNameTooltip"
+        aria-hidden="true"
+        class="player-name-tooltip pointer-events-none fixed z-[70] rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-bold text-white shadow-xl"
+        :style="{ left: `${playerNameTooltip.left}px`, top: `${playerNameTooltip.top}px`, transform: playerNameTooltip.above ? 'translateY(-100%)' : undefined }"
+      >
+        {{ playerNameTooltip.name }}
+      </div>
+    </Teleport>
     <AddLatePlayerModal
       v-model="isAddPlayerModalVisible"
       :players="players"
       :is-group-mode="config.groupingStyle === 'block_seats' || config.reportingMode === 'shared_team_input'"
       :group-names="groupNames"
+      :previous-round-count="currentRoundIndex - 1"
       @add="handleAddLatePlayer"
+    />
+    <AddLatePlayerModal
+      v-model="isPlayerDetailsVisible"
+      :players="players"
+      :is-group-mode="false"
+      :mode="props.readOnly ? 'view' : 'update'"
+      :selected-player="selectedPlayer"
+      @update-player="handleUpdatePlayer"
+      @delete-player="handleDeletePlayer"
+    />
+    <StartingPlayerModal
+      v-model="isStartingPlayerModalVisible"
+      :players="players"
+      :first-starter-seat-index="firstStarterSeatIndex"
+      @save="handleStarterUpdate"
+      @closed="focusStarterButton"
     />
     <FinalWinnerPanel
       v-if="isWinnerOverlayVisible && standings[0]"
@@ -293,11 +404,16 @@ const toggleQuickFillValue = () => {
     />
     <FinalLeaderBoard
       v-if="isLeaderBoardVisible"
-      :entries="standings"
+      :entries="leaderboardEntries"
+      :team-mode="!hasIndividualPlayers"
       @finish="finishGame"
     />
 
     <template v-else>
+      <div v-if="starterNotice" role="status" class="flex items-center justify-between gap-3 bg-blue-950/60 px-4 py-3 text-xs font-bold text-blue-200">
+        <span>{{ starterNotice }}</span>
+        <button type="button" class="rounded-lg px-2 py-1 text-blue-200 hover:text-white" aria-label="Dismiss starting player notice" @click="starterNotice = ''">✕</button>
+      </div>
       <!-- 👑 Winner Quick Fill Row (Only unfolds if active mode config allows it) -->
       <section v-if="config.useQuickFill && !props.readOnly" class="score-quickfill w-full overflow-hidden bg-slate-800/40 border-b border-slate-700/30 px-4 py-3">
       <div class="mx-auto w-fit max-w-full">
@@ -320,7 +436,12 @@ const toggleQuickFillValue = () => {
           <button
             v-for="row in rowsToRender"
             :key="row.key"
-            @click="triggerQuickFill(row.key)"
+            :aria-label="`Choose ${row.displayName} as winner`"
+            @pointerenter="showPlayerNameTooltip($event, row.displayName)"
+            @pointerleave="hidePlayerNameTooltip"
+            @focus="showPlayerNameTooltip($event, row.displayName)"
+            @blur="hidePlayerNameTooltip"
+            @click="hidePlayerNameTooltip(); triggerQuickFill(row.key)"
             class="w-[100px] min-w-[100px] max-w-[100px] shrink-0 bg-slate-800 border border-slate-600/70 hover:border-teal-500 rounded-xl px-2 py-2 text-xs font-black text-slate-200 active:scale-95 transition-all shadow flex items-center space-x-1.5 cursor-pointer"
           >
             <span>👑</span>
@@ -339,7 +460,7 @@ const toggleQuickFillValue = () => {
               <tr class="bg-slate-900/60 border-b border-slate-700/60 text-[10px] font-black tracking-widest text-slate-400 uppercase">
                 <!-- Frozen Left Name Header Column -->
                 <th class="score-player-column sticky left-0 bg-slate-800 z-20 p-3 w-48 shadow-[2px_0_5px_rgba(0,0,0,0.3)]">
-                  {{ config.reportingMode === 'individual_inputs' ? 'PLAYERS' : 'TEAM GROUPS' }}
+                  {{ config.reportingMode === 'individual_inputs' ? 'PLAYERS' : 'TEAMS' }}
                 </th>
 
                 <!-- Totals Placement Route A: Placed right next to player identifiers -->
@@ -379,7 +500,25 @@ const toggleQuickFillValue = () => {
                     class="absolute left-0 top-1 bottom-1 w-1 bg-gradient-to-b from-blue-400 to-indigo-500 rounded-r shadow shadow-blue-500/50"
                   ></div>
 
-                  <div class="flex items-center justify-between space-x-2 min-w-0 pl-1">
+                  <button
+                    v-if="hasIndividualPlayers"
+                    type="button"
+                    class="block w-full min-w-0 pl-1 text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-400"
+                    :aria-label="`${props.readOnly ? 'View' : 'Update'} player ${row.displayName}`"
+                    @pointerenter="showPlayerNameTooltip($event, row.displayName)"
+                    @pointerleave="hidePlayerNameTooltip"
+                    @focus="showPlayerNameTooltip($event, row.displayName)"
+                    @blur="hidePlayerNameTooltip"
+                    @click="hidePlayerNameTooltip(); selectedSeatIndex = row.seatIndex; isPlayerDetailsVisible = true"
+                  >
+                    <span class="player-name-full hidden md:block font-black text-sm text-slate-100 truncate tracking-wide">
+                      {{ row.displayName }}
+                    </span>
+                    <span class="player-name-compact block md:hidden font-black text-sm text-slate-100 truncate tracking-wide">
+                      {{ row.compactDisplayName }}
+                    </span>
+                  </button>
+                  <div v-else class="flex items-center justify-between space-x-2 min-w-0 pl-1">
                     <span class="player-name-full hidden md:block font-black text-sm text-slate-100 truncate tracking-wide">
                       {{ row.displayName }}
                     </span>
@@ -389,8 +528,21 @@ const toggleQuickFillValue = () => {
                   </div>
 
                   <!-- ⏱️ The Pulsing Round Starter Capsule Token -->
+                  <button
+                    v-if="!props.readOnly && hasIndividualPlayers && completedRounds === 0 && starterTrackingByRound[currentRoundIndex] === row.seatIndex"
+                    type="button"
+                    data-starter-control
+                    data-starter-indicator
+                    :aria-label="`Change round 1 starting player; ${row.displayName} starts this round`"
+                    class="relative mt-1 inline-flex min-h-9 min-w-11 animate-pulse items-center justify-center rounded border border-blue-500/30 bg-blue-950/40 px-2 text-[9px] font-black uppercase tracking-widest text-blue-400 hover:border-blue-400 hover:text-blue-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 before:absolute before:-inset-1"
+                    @click="isStartingPlayerModalVisible = true"
+                  >
+                    START
+                  </button>
                   <span
-                    v-if="!props.readOnly && starterTrackingByRound[currentRoundIndex] === row.seatIndex"
+                    v-else-if="!props.readOnly && starterTrackingByRound[currentRoundIndex] === row.seatIndex"
+                    data-starter-indicator
+                    :aria-label="`${row.displayName} starts this round`"
                     class="text-[9px] font-black text-blue-400 uppercase tracking-widest bg-blue-950/40 px-1.5 py-0.5 rounded border border-blue-500/20 mr-1 animate-pulse flex-shrink-0"
                   >
                     START
@@ -524,6 +676,11 @@ const toggleQuickFillValue = () => {
 </template>
 
 <style scoped>
+.player-name-tooltip {
+  max-width: min(20rem, calc(100vw - 1rem));
+  overflow-wrap: anywhere;
+}
+
 /* Force native box-sizing layers to prevent subpixel layout shift bleeding */
 table {
   border-collapse: collapse !important;

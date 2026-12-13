@@ -45,10 +45,17 @@ npm run dev
 A game moves through three panels inside `src/views/AceGameView.vue`:
 
 1. **Scoring Pages** — resume an active page or open a past one
-2. **Setup** — name players, group them into teams (single, alternating, or block), set round count and win condition
-3. **Scorepad** — enter each round's scores and watch live totals and rankings
+2. **Setup** — name players, assign them to teams (single, alternating, or block), set round count and win condition
+3. **Scorepad** — enter each round's scores and watch live totals and rankings. In individual games, tap a player's name to view or edit it, move the player, or delete the player and their scores.
+
+When adding a player to an individual game after the first round, you can fill their previous scores with the rounded average of the existing players' current totals. That total is spread across previous rounds; the current round remains blank.
+
+In an individual game, tap **START** to choose who starts round 1. After round 1, the marker rotates through the player list and can no longer be changed manually. If the current starter is deleted, the next player starts instead.
 
 Adding a game means supplying a new set of ACE presets, not building a new scorepad.
+
+For ACE team scoring with single team input, use the pencil beside a team name to customize it before starting.
+Team results show the team members under each team name. Older shared-score pages may not include member names because they were not previously saved.
 
 Canasta is a separate scoring mode with its own setup and scoring rules. Its saved pages are stored locally in the browser.
 
@@ -58,12 +65,19 @@ There is no backend. Everything lives in the browser's `localStorage`:
 
 - `ace_active_session` — the game currently in progress
 - `<mode>_game_history` — completed games, e.g. `swipe_game_history`
+- `dc_release_notes_seen:<version>` — whether the release announcement was shown for that version
 
 History retention is configurable (30/60/90 days) in the settings modal. Clearing your browser data clears your games.
 
 ### Offline Use
 
 The PWA config registers an auto-updating service worker and a `standalone`, portrait-locked manifest, so the app can be installed to a home screen and used without a connection.
+
+### Release Notes
+
+Open a game's Settings and choose **Release Notes** to see the locally bundled notes, including offline. A short announcement appears once per released version on each browser or device. Notes are maintained in `src/content/releaseNotes.ts`; draft entries are visible for review but do not trigger announcements.
+
+Ask **“Write release notes”** to draft or revise notes for review. Before any deployment, check the notes against the changes being released, including relevant internal changes, and verify the version and date. Discuss missing, stale, unclear, draft, or unverifiable notes before deploying; deployment itself does not write them.
 
 ## Project Structure
 

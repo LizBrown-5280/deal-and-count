@@ -9,6 +9,9 @@ import { createEmptyCanastaHandInputs } from '@/types/canasta'
 describe('Canasta setup', () => {
   it('validates player names and emits trimmed names, alternating teams, style, and starter', async () => {
     const wrapper = mount(SetupWizard)
+    expect(wrapper.text()).toContain('Team Seating')
+    expect(wrapper.text()).toContain('Track detailed scoring for both teams.')
+    expect(wrapper.text()).toContain('Enter one total per team for each round.')
     await wrapper.get('form').trigger('submit')
 
     expect(wrapper.get('[role="alert"]').text()).toBe('Enter a name for every player.')

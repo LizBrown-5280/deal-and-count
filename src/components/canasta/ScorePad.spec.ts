@@ -15,6 +15,12 @@ const mountScorePad = (weScore: number, themScore: number) => {
       scoringMode: 'both_teams_totals',
       weTeamName: 'North',
       themTeamName: 'South',
+      seatingPlayers: [
+        { id: 1, name: 'Alex', team: 'teamWe' },
+        { id: 2, name: 'Sam', team: 'teamThey' },
+        { id: 3, name: 'Jamie', team: 'teamWe' },
+        { id: 4, name: 'Taylor', team: 'teamThey' },
+      ],
       handState: session.handState,
     },
     global: {
@@ -46,8 +52,8 @@ describe('Canasta scorepad completion', () => {
     expect(wrapper.emitted('complete')).toHaveLength(1)
     expect(wrapper.findComponent(FinalWinnerPanel).exists()).toBe(false)
     expect(wrapper.findComponent(FinalLeaderBoard).props('entries')).toEqual([
-      { displayName: 'North', totalScore: 1200 },
-      { displayName: 'South', totalScore: 850 },
+      { displayName: 'Team We', totalScore: 1200, members: ['Alex', 'Jamie'] },
+      { displayName: 'Team Them', totalScore: 850, members: ['Sam', 'Taylor'] },
     ])
     wrapper.unmount()
   })
@@ -60,8 +66,8 @@ describe('Canasta scorepad completion', () => {
 
     expect(wrapper.findComponent(FinalWinnerPanel).exists()).toBe(false)
     expect(wrapper.findComponent(FinalLeaderBoard).props('entries')).toEqual([
-      { displayName: 'North', totalScore: 500 },
-      { displayName: 'South', totalScore: 500 },
+      { displayName: 'Team We', totalScore: 500, members: ['Alex', 'Jamie'] },
+      { displayName: 'Team Them', totalScore: 500, members: ['Sam', 'Taylor'] },
     ])
     wrapper.unmount()
   })

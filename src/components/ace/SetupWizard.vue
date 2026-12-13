@@ -72,23 +72,70 @@ const flatPlayers = ref<string[]>(['', ''])
 const flatPlayerInputs = ref<HTMLInputElement[]>([])
 const startScoringButton = ref<HTMLButtonElement | null>(null)
 const groupEntries = ref<GroupEntry[]>([
-  { id: 'g1', name: 'Group 1', players: ['', ''] },
-  { id: 'g2', name: 'Group 2', players: ['', ''] }
+  { id: 'g1', name: 'Team 1', players: ['', ''] },
+  { id: 'g2', name: 'Team 2', players: ['', ''] }
 ])
+const teamNameDrafts = ref<Record<string, string>>({})
+const teamNameErrors = ref<Record<string, string>>({})
+const teamNameInputs = new Map<string, HTMLInputElement>()
+const editTeamButtons = new Map<string, HTMLButtonElement>()
+
+const setTeamNameInput = (element: unknown, id: string) => {
+  if (element instanceof HTMLInputElement) teamNameInputs.set(id, element)
+  else teamNameInputs.delete(id)
+}
+
+const setEditTeamButton = (element: unknown, id: string) => {
+  if (element instanceof HTMLButtonElement) editTeamButtons.set(id, element)
+  else editTeamButtons.delete(id)
+}
+
+const startEditingTeamName = async (group: GroupEntry) => {
+  teamNameDrafts.value[group.id] = group.name
+  await nextTick()
+  teamNameInputs.get(group.id)?.focus()
+}
+
+const closeTeamNameEditor = async (group: GroupEntry) => {
+  delete teamNameDrafts.value[group.id]
+  delete teamNameErrors.value[group.id]
+  if (playerValidationMessage.value === 'Save or cancel the team name edits before starting.' ||
+      playerValidationMessage.value === 'Return to Single Team Input to save or cancel the team name edits.') {
+    playerValidationMessage.value = ''
+  }
+  await nextTick()
+  editTeamButtons.get(group.id)?.focus()
+}
+
+const saveTeamName = (group: GroupEntry) => {
+  const name = teamNameDrafts.value[group.id]?.trim()
+  if (!name) {
+    teamNameErrors.value[group.id] = 'Enter a team name.'
+    return
+  }
+  group.name = capitalizeName(name)
+  void closeTeamNameEditor(group)
+}
 
 const addGroupSlot = () => {
   const nextId = `g_${Date.now()}_${groupEntries.value.length}`
-  groupEntries.value.push({ id: nextId, name: `Group ${groupEntries.value.length + 1}`, players: ['', ''] })
+  groupEntries.value.push({ id: nextId, name: `Team ${groupEntries.value.length + 1}`, players: ['', ''] })
 }
 const resizeGroups = (count: number) => {
   while (groupEntries.value.length < count) addGroupSlot()
-  while (groupEntries.value.length > count) groupEntries.value.pop()
+  while (groupEntries.value.length > count) {
+    const removed = groupEntries.value.pop()
+    if (removed) {
+      delete teamNameDrafts.value[removed.id]
+      delete teamNameErrors.value[removed.id]
+    }
+  }
 }
 
 const updateGroupCount = (event: Event) => {
   const value = Number((event.target as HTMLInputElement).value)
   if (!Number.isInteger(value) || value < 2) {
-    groupValidationMessage.value = 'A team game needs at least two groups.'
+    groupValidationMessage.value = 'A team game needs at least two teams.'
     groupCount.value = Math.max(2, groupCount.value)
     return
   }
@@ -275,6 +322,12 @@ const handleSubmit = () => {
   playerValidationMessage.value = ''
   groupValidationMessage.value = ''
   roundsValidationMessage.value = ''
+  if (Object.keys(teamNameDrafts.value).length > 0) {
+    playerValidationMessage.value = scoringType.value === 'group' && pointCapture.value === 'shared_team_input'
+      ? 'Save or cancel the team name edits before starting.'
+      : 'Return to Single Team Input to save or cancel the team name edits.'
+    return
+  }
   if (effectiveMaxPlayers.value !== null && countPlayerInputSlots() > effectiveMaxPlayers.value) {
     playerValidationMessage.value = 'Max players added'
     return
@@ -283,11 +336,11 @@ const handleSubmit = () => {
   if (!isFormValid.value) {
     const playerCount = countEnteredPlayers()
     if (useNestedGroupInputs.value && groupEntries.value.filter(group => group.players.some(name => name.trim())).length < 2) {
-      playerValidationMessage.value = 'Add players to at least two groups.'
+      playerValidationMessage.value = 'Add players to at least two teams.'
       return
     }
     if (scoringType.value === 'group' && groupCount.value < 2) {
-      groupValidationMessage.value = 'A team game needs at least two groups.'
+      groupValidationMessage.value = 'A team game needs at least two teams.'
       return
     }
     if (playerCount < 2) {
@@ -371,7 +424,7 @@ const handleSubmit = () => {
             @click="selectScoringType('group')"
             :class="['py-2 rounded-xl text-xs font-bold border transition-colors', scoringType === 'group' ? 'bg-purple-600 border-purple-400 text-white font-black' : 'bg-slate-900 border-slate-700 text-slate-500']"
           >
-            GROUP SCORING
+            TEAM SCORING
           </button>
         </div>
       </div>
@@ -382,7 +435,7 @@ const handleSubmit = () => {
         class="bg-slate-900/40 border border-slate-700/60 rounded-xl px-3.5 pb-4 pt-1 space-y-4 animate-fade-in"
       >
         <legend class="px-1.5 text-xs font-black text-slate-400 uppercase tracking-wider flex items-center space-x-1">
-          <span>Group Rule Fine-Tuning</span>
+          <span>Team Rule Fine-Tuning</span>
         </legend>
 
         <!-- QUESTION 2: Point Capture Method (Conditional Group Trigger) -->
@@ -401,13 +454,13 @@ const handleSubmit = () => {
               @click="pointCapture = 'shared_team_input'"
               :class="['py-2 rounded-xl text-xs font-bold border transition-colors', pointCapture === 'shared_team_input' ? 'bg-purple-600 border-purple-400 text-white font-black' : 'bg-slate-900 border-slate-700 text-slate-400']"
             >
-              SINGLE GROUP INPUT
+              SINGLE TEAM INPUT
             </button>
           </div>
         </div>
 
         <label class="block w-full space-y-1.5">
-          <span class="block text-xs font-black text-slate-400 uppercase tracking-wider">Number of Groups</span>
+          <span class="block text-xs font-black text-slate-400 uppercase tracking-wider">Number of Teams</span>
           <input
             :value="groupCount"
             type="number"
@@ -527,7 +580,7 @@ const handleSubmit = () => {
         <!-- VARIANT 1: Nested Team Group Cards Box Layout -->
         <div v-if="useNestedGroupInputs" class="space-y-4">
           <div class="flex justify-between items-center pl-0.5">
-            <span class="text-xs font-black text-slate-400 uppercase tracking-wider">Group Assignments</span>
+            <span class="text-xs font-black text-slate-400 uppercase tracking-wider">Team Assignments</span>
           </div>
 
           <div
@@ -538,9 +591,39 @@ const handleSubmit = () => {
             <div class="flex justify-between items-center border-b border-slate-700/40 pb-1.5">
               <div class="flex items-center space-x-1.5 w-full">
                 <span class="text-xs text-purple-400/80">📋</span>
-                <input v-model="group.name" type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeGroupName(gIdx)" class="bg-transparent text-xs font-black text-purple-400 uppercase tracking-wide focus:outline-none w-full border-b border-transparent focus:border-purple-500/40" />
+                <template v-if="pointCapture === 'shared_team_input'">
+                  <template v-if="teamNameDrafts[group.id] !== undefined">
+                    <input
+                      v-model="teamNameDrafts[group.id]"
+                      :ref="element => setTeamNameInput(element, group.id)"
+                      :aria-label="`Team name for ${group.name}`"
+                      :aria-invalid="Boolean(teamNameErrors[group.id])"
+                      :aria-describedby="teamNameErrors[group.id] ? `team-name-error-${group.id}` : undefined"
+                      type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false"
+                      class="min-w-0 flex-1 rounded border border-purple-500 bg-slate-800 px-2 py-1 text-xs font-black text-white focus:outline-none focus:ring-2 focus:ring-purple-400"
+                      @input="delete teamNameErrors[group.id]"
+                      @keydown.enter.prevent="saveTeamName(group)"
+                      @keydown.esc.prevent.stop="closeTeamNameEditor(group)"
+                    />
+                    <button type="button" :aria-label="`Save name for ${group.name}`" class="px-1 text-xs font-bold text-teal-300 hover:text-teal-200" @click="saveTeamName(group)">Save</button>
+                    <button type="button" :aria-label="`Cancel editing ${group.name}`" class="px-1 text-xs font-bold text-slate-400 hover:text-white" @click="closeTeamNameEditor(group)">Cancel</button>
+                  </template>
+                  <template v-else>
+                    <span class="min-w-0 flex-1 truncate text-xs font-black uppercase tracking-wide text-purple-400" :title="group.name">{{ group.name }}</span>
+                    <button
+                      :ref="element => setEditTeamButton(element, group.id)"
+                      type="button" :aria-label="`Edit ${group.name} name`" :title="`Edit ${group.name} name`"
+                      class="shrink-0 rounded p-1 text-purple-300 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-400"
+                      @click="startEditingTeamName(group)"
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
+                    </button>
+                  </template>
+                </template>
+                <input v-else v-model="group.name" type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeGroupName(gIdx)" class="bg-transparent text-xs font-black text-purple-400 uppercase tracking-wide focus:outline-none w-full border-b border-transparent focus:border-purple-500/40" />
               </div>
             </div>
+            <p v-if="teamNameErrors[group.id] && pointCapture === 'shared_team_input'" :id="`team-name-error-${group.id}`" role="alert" class="text-xs font-bold text-rose-400">{{ teamNameErrors[group.id] }}</p>
 
             <div v-for="(_, pIdx) in group.players" :key="pIdx" class="flex items-center space-x-2">
               <input v-model="group.players[pIdx]" type="text" enterkeyhint="next" placeholder="Player Name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeGroupedPlayer(gIdx, pIdx)" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none placeholder-slate-600 font-bold" />
@@ -548,7 +631,7 @@ const handleSubmit = () => {
             </div>
 
             <div class="pt-0.5">
-              <button v-if="canAddNamedPlayers" type="button" @click="addPlayerToGroup(gIdx)" class="text-[10px] text-slate-400 hover:text-slate-300 font-bold uppercase tracking-widest pt-1">+ Add Player to Group</button>
+              <button v-if="canAddNamedPlayers" type="button" @click="addPlayerToGroup(gIdx)" class="text-[10px] text-slate-400 hover:text-slate-300 font-bold uppercase tracking-widest pt-1">+ Add Player to Team</button>
             </div>
           </div>
         </div>

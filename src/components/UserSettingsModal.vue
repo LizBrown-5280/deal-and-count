@@ -1,19 +1,42 @@
 <script setup lang="ts">
+import { nextTick, ref, watch } from 'vue'
 import type { GameSettings } from '@/types/settings'
+import { newestReleaseNotes, releaseNotes } from '@/content/releaseNotes'
 
 const settings = defineModel<GameSettings>({ required: true })
 
-defineProps<{
+const props = defineProps<{
   isOpen: boolean
   gameName: string
 }>()
 
 defineEmits<{ (e: 'close'): void }>()
+
+const showReleaseNotes = ref(false)
+const notesButton = ref<HTMLButtonElement | null>(null)
+const backButton = ref<HTMLButtonElement | null>(null)
+const sortedNotes = newestReleaseNotes(releaseNotes)
+
+watch(() => props.isOpen, isOpen => {
+  if (!isOpen) showReleaseNotes.value = false
+})
+
+const openNotes = async () => {
+  showReleaseNotes.value = true
+  await nextTick()
+  backButton.value?.focus()
+}
+
+const closeNotes = async () => {
+  showReleaseNotes.value = false
+  await nextTick()
+  notesButton.value?.focus()
+}
 </script>
 
 <template>
   <div v-if="isOpen" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-    <div class="w-full max-w-md bg-slate-800 border border-slate-700/60 rounded-2xl p-6 shadow-2xl animate-slide-up">
+    <div v-show="!showReleaseNotes" class="w-full max-w-md bg-slate-800 border border-slate-700/60 rounded-2xl p-6 shadow-2xl animate-slide-up">
 
       <!-- Header Area: Explicitly states the specific game context -->
       <div class="flex justify-between items-center mb-6 pb-3 border-b border-slate-700/40">
@@ -76,6 +99,10 @@ defineEmits<{ (e: 'close'): void }>()
           <span class="font-mono text-slate-400">{{ settings.version }}</span>
         </div>
 
+        <button ref="notesButton" type="button" class="text-sm font-bold text-blue-300 underline hover:text-blue-200" @click="openNotes">
+          Release Notes
+        </button>
+
         <button
           @click="$emit('close')"
           class="w-full bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-black text-sm py-3.5 rounded-xl shadow-lg active:scale-98 transition-all tracking-wider mt-2 border border-blue-400/20"
@@ -84,5 +111,30 @@ defineEmits<{ (e: 'close'): void }>()
         </button>
       </div>
     </div>
+    <section
+      v-if="showReleaseNotes"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="release-notes-title"
+      class="w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-2xl border border-slate-700/60 bg-slate-800 p-6 text-slate-100 shadow-2xl"
+      @keydown.esc.stop="closeNotes"
+      @keydown.tab.prevent="backButton?.focus()"
+    >
+      <div class="flex items-center justify-between gap-4 border-b border-slate-700/40 pb-4">
+        <h2 id="release-notes-title" class="text-xl font-black text-white">Release Notes</h2>
+        <button ref="backButton" type="button" class="font-bold text-blue-300 hover:text-blue-200" @click="closeNotes">Back</button>
+      </div>
+      <p v-if="!sortedNotes.length" class="mt-5 text-sm text-slate-400">No release notes are available yet.</p>
+      <article v-for="note in sortedNotes" :key="note.version" class="mt-6">
+        <h3 class="text-lg font-black text-slate-400">Version {{ note.version }}<span v-if="note.draft" class="ml-2 text-xs text-amber-300">DRAFT</span></h3>
+        <p class="mt-1 text-xs text-slate-400">{{ note.date || 'Release date to be announced' }}</p>
+        <ul class="mt-4 space-y-4">
+          <li v-for="change in note.changes" :key="change.title">
+            <strong class="text-sm text-blue-400">{{ change.title }}</strong>
+            <p class="mt-1 text-sm leading-relaxed text-slate-300">{{ change.description }}</p>
+          </li>
+        </ul>
+      </article>
+    </section>
   </div>
 </template>

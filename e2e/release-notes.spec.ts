@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test'
+
+for (const path of ['/swipe', '/ace?pad=adaptive', '/canasta']) {
+  test(`release notes are available in settings at ${path}`, async ({ page }) => {
+    await page.goto(path)
+    await page.getByRole('button', { name: 'Game Settings' }).click()
+    await expect(page.getByText('Software Version')).toBeVisible()
+    await page.getByRole('button', { name: 'Release Notes' }).click()
+    const notes = page.getByRole('dialog', { name: 'Release Notes' })
+    await expect(notes.locator('article h3').first()).toContainText(/Version \d+\.\d+\.\d+/)
+    await expect(notes.locator('article li strong').first()).toBeVisible()
+    await expect(notes.getByRole('button', { name: 'Back' })).toBeFocused()
+    await notes.getByRole('button', { name: 'Back' }).click()
+    await expect(page.getByRole('button', { name: 'Release Notes' })).toBeFocused()
+  })
+}
+
+test('opening notes offline preserves the active Swipe game', async ({ page, context }) => {
+  await page.goto('/swipe?pad=swipe')
+  await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+  await page.getByPlaceholder('Player Name').nth(0).fill('Alex')
+  await page.getByPlaceholder('Player Name').nth(1).fill('Sam')
+  await page.getByRole('button', { name: /START SCORING/ }).click()
+  const score = page.locator('tbody tr').nth(0).locator('input[type="number"]').nth(0)
+  await score.fill('7')
+  await context.setOffline(true)
+  await page.getByRole('button', { name: 'Game Settings' }).click()
+  await page.getByRole('button', { name: 'Release Notes' }).click()
+  await expect(page.getByRole('dialog', { name: 'Release Notes' }).locator('article li strong').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'DONE' }).click()
+  await expect(score).toHaveValue('7')
+  await expect(page.getByRole('button', { name: 'Next Round' })).toBeVisible()
+})
+
+test('opening notes preserves the active Canasta game', async ({ page }) => {
+  await page.goto('/canasta')
+  await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+  await page.getByLabel('We player 1').fill('Alex')
+  await page.getByLabel('Them player 2').fill('Sam')
+  await page.getByLabel('We player 3').fill('Jamie')
+  await page.getByLabel('Them player 4').fill('Taylor')
+  await page.getByRole('button', { name: 'Start Canasta' }).click()
+  const score = page.locator('input[type="number"]').first()
+  await score.fill('2')
+  await page.getByRole('button', { name: '⚙️' }).click()
+  await page.getByRole('button', { name: 'Release Notes' }).click()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'DONE' }).click()
+  await expect(score).toHaveValue('2')
+  await expect(page.getByText('Canasta Pad', { exact: true })).toBeVisible()
+})

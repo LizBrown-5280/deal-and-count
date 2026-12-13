@@ -72,6 +72,11 @@ const standings = computed(() => [
   { displayName: props.themTeamName || 'Them', totalScore: totalsByTeam.value.teamThey.grandTotal },
 ].sort((first, second) => second.totalScore - first.totalScore))
 
+const teamStandings = computed(() => [
+  { displayName: props.seatingPlayers?.length ? 'Team We' : props.weTeamName || 'We', totalScore: totalsByTeam.value.teamWe.grandTotal, members: props.seatingPlayers?.filter(player => player.team === 'teamWe').map(player => player.name) ?? [] },
+  { displayName: props.seatingPlayers?.length ? 'Team Them' : props.themTeamName || 'Them', totalScore: totalsByTeam.value.teamThey.grandTotal, members: props.seatingPlayers?.filter(player => player.team === 'teamThey').map(player => player.name) ?? [] },
+].sort((first, second) => second.totalScore - first.totalScore))
+
 const winner = computed(() => standings.value[0])
 
 const confirmEndGame = (choice: 'confirm' | 'cancel') => {
@@ -116,7 +121,8 @@ const selectRound = (roundIndex: number) => {
     />
     <FinalLeaderBoard
       v-if="isLeaderBoardVisible"
-      :entries="standings"
+      :entries="teamStandings"
+      team-mode
       @finish="emit('finished')"
     />
 

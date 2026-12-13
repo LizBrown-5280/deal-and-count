@@ -30,12 +30,16 @@ export interface PersistedSession extends SessionStateFields {
     seatIndex: number
     playerName: string
     assignedTeamId: number
+    teamName?: string
+    teamMembers?: string[]
   }>
   rounds: Array<{
     roundNumber: number
     scores: Record<string, number | null>
   }>
   currentRoundIndex: number
+  firstStarterSeatIndex?: number | null
+  currentStarterSeatIndex?: number | null
   finalScores: Record<string, number>
   completedCleanly: boolean
   status?: SessionStatus

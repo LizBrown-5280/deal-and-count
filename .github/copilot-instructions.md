@@ -24,3 +24,9 @@
 - A request to check or mark a ticket done does not by itself authorize a commit, push, version bump, or deployment; perform those only when separately requested.
 - Include every feature card newly created during the current work in the release commit; feature cards are tracked project work, not disposable notes.
 - Leave pre-existing unrelated cards unchanged and unstaged unless the user explicitly asks to ship all board changes.
+
+## Release Notes
+
+- “Write release notes” is a separate request to draft or revise the locally bundled notes for Liz to preview and edit. Do not write or revise note text automatically during “ship it” or deployment.
+- Before every deployment, compare the prepared notes with the changes actually being deployed since the last production release. Cover user-facing changes and internal changes that are pertinent to share; check content completeness and freshness as well as the intended version and date.
+- If notes are missing, stale, unclear, still marked as a draft, or cannot be verified against a reliable release baseline, pause and discuss the specific concerns with Liz before deployment. If the notes are current and verified, no separate check-in is required.

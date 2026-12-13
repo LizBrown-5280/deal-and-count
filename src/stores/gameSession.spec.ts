@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useGameSessionStore, type ACEConfig } from './gameSession'
 import { getSessionStatus } from '@/types/gameSession'
@@ -22,9 +22,7 @@ const startSession = () => {
 const completeFirstRound = (store: ReturnType<typeof useGameSessionStore>) => {
   store.updateCellScore(1, '1', -10)
   store.updateCellScore(1, '2', 5)
-  store.completedRounds = 1
-  store.currentRoundIndex = 2
-  store.persistCurrentSession()
+  store.completeCurrentRound()
 }
 
 describe('game session lifecycle', () => {
@@ -40,6 +38,24 @@ describe('game session lifecycle', () => {
     expect(store.players).toHaveLength(2)
     expect(localStorage.getItem('ace_active_session_swipe')).not.toBeNull()
     expect(localStorage.getItem('swipe_game_history')).toBeNull()
+  })
+
+  it('preserves shared team members in active and saved sessions', () => {
+    const store = useGameSessionStore()
+    const config: ACEConfig = { ...swipeConfig, mode: 'adaptive', reportingMode: 'shared_team_input', groupingStyle: 'block_seats', totalGroups: 2 }
+    store.initializeSession(config, ['Alex', 'Sam', 'Taylor'], [
+      { name: 'Fire', players: ['Alex', 'Sam'] },
+      { name: 'Ice', players: ['Taylor'] },
+    ])
+    store.loadPersistedSession('adaptive')
+    expect(store.players.map(player => player.teamMembers)).toEqual([['Alex', 'Sam'], ['Taylor']])
+    store.updateCellScore(1, 'team_1', 10)
+    store.updateCellScore(1, 'team_2', 20)
+    store.completeCurrentRound()
+    store.pauseCurrentSession()
+    const history = JSON.parse(localStorage.getItem('adaptive_game_history') || '[]')
+    store.loadSessionById(history[0].id, 'adaptive')
+    expect(store.players.map(player => player.teamMembers)).toEqual([['Alex', 'Sam'], ['Taylor']])
   })
 
   it('discards an untouched session when it is paused', () => {
@@ -126,7 +142,7 @@ describe('game session lifecycle', () => {
     expect(localStorage.getItem('ace_active_session_swipe')).toBeNull()
   })
 
-  it('adds a late player after an existing player with optional median history', () => {
+  it('adds a late player after an existing player with a rounded average total', () => {
     const store = startSession()
     completeFirstRound(store)
     store.currentRoundIndex = 2
@@ -134,14 +150,324 @@ describe('game session lifecycle', () => {
       playerName: 'Taylor',
       afterSeatIndex: 1,
       joinCurrentRound: true,
-      previousScoreMode: 'median',
+      previousScoreMode: 'average',
       groupIndex: null
     })
 
     expect(store.players.map(player => player.playerName)).toEqual(['Alex', 'Taylor', 'Sam'])
     expect(store.players.find(player => player.playerName === 'Taylor')?.seatIndex).toBe(3)
-    expect(store.rounds[0]?.scores['3']).toBe(-2.5)
+    expect(store.rounds[0]?.scores['3']).toBe(-3)
     expect(store.rounds[1]?.scores['3']).toBeNull()
+  })
+
+  it('spreads the rounded mean of current totals across previous rounds', () => {
+    const store = startSession()
+    store.addLatePlayer({
+      playerName: 'Taylor',
+      afterSeatIndex: null,
+      joinCurrentRound: true,
+      previousScoreMode: 'blank',
+      groupIndex: null
+    })
+    store.updateCellScore(1, '1', -10)
+    store.updateCellScore(1, '2', 5)
+    store.updateCellScore(1, '3', 20)
+    store.updateCellScore(2, '1', 3)
+    store.updateCellScore(2, '2', 8)
+    store.updateCellScore(2, '3', 1)
+    store.currentRoundIndex = 3
+    store.updateCellScore(3, '1', 2)
+
+    store.addLatePlayer({
+      playerName: 'Jordan',
+      afterSeatIndex: null,
+      joinCurrentRound: true,
+      previousScoreMode: 'average',
+      groupIndex: null
+    })
+
+    expect(store.rounds.map(round => round.scores['4'])).toEqual([5, 5, null])
+    expect(store.individualTotals['4']).toBe(10)
+    expect(store.individualTotals['1']).toBe(-5)
+    expect(store.individualTotals['2']).toBe(13)
+    expect(store.individualTotals['3']).toBe(21)
+  })
+
+  it('distributes negative remainders without changing the rounded total', () => {
+    const store = useGameSessionStore()
+    store.initializeSession({ ...swipeConfig, totalRounds: 4 }, ['Alex', 'Sam'])
+    store.updateCellScore(1, '1', -10)
+    store.updateCellScore(1, '2', -5)
+    store.currentRoundIndex = 4
+    store.addLatePlayer({
+      playerName: 'Taylor',
+      afterSeatIndex: null,
+      joinCurrentRound: true,
+      previousScoreMode: 'average',
+      groupIndex: null
+    })
+
+    expect(store.rounds.map(round => round.scores['3'])).toEqual([-3, -3, -2, null])
+    expect(store.individualTotals['3']).toBe(-8)
+  })
+
+  it('rejects average scores before any round has been completed', () => {
+    const store = startSession()
+    expect(() => store.addLatePlayer({
+      playerName: 'Taylor',
+      afterSeatIndex: null,
+      joinCurrentRound: true,
+      previousScoreMode: 'average',
+      groupIndex: null
+    })).toThrow('Average scores are available after the first round.')
+    expect(store.players.map(player => player.playerName)).toEqual(['Alex', 'Sam'])
+  })
+
+  it('can add a late player in the first position without changing existing scores', () => {
+    const store = startSession()
+    completeFirstRound(store)
+    store.addLatePlayer({
+      playerName: 'Taylor',
+      afterSeatIndex: 'first',
+      joinCurrentRound: true,
+      previousScoreMode: 'blank',
+      groupIndex: null
+    })
+
+    expect(store.players.map(player => player.playerName)).toEqual(['Taylor', 'Alex', 'Sam'])
+    expect(store.rounds[0]?.scores).toEqual({ '1': -10, '2': 5, '3': null })
+    expect(store.starterTrackingByRound[1]).toBe(1)
+  })
+
+  it('renames and moves a player without reassigning scores, and persists the changes', () => {
+    const store = startSession()
+    completeFirstRound(store)
+    store.updatePlayer(2, 'Samantha', 'unchanged')
+    expect(store.players.map(player => player.playerName)).toEqual(['Alex', 'Samantha'])
+
+    store.updatePlayer(2, 'Samantha', 'first')
+    expect(store.players.map(player => player.playerName)).toEqual(['Samantha', 'Alex'])
+    expect(store.rounds[0]?.scores).toEqual({ '1': -10, '2': 5 })
+    expect(store.starterTrackingByRound[1]).toBe(1)
+
+    const saved = JSON.parse(localStorage.getItem('ace_active_session_swipe') || '{}')
+    const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
+    expect(saved.players.map((player: { playerName: string }) => player.playerName)).toEqual(['Samantha', 'Alex'])
+    expect(history[0].rounds[0].scores).toEqual({ '1': -10, '2': 5 })
+    expect(history[0].players[0].playerName).toBe('Samantha')
+
+    store.updatePlayer(2, 'Samantha', null)
+    expect(store.players.map(player => player.playerName)).toEqual(['Alex', 'Samantha'])
+  })
+
+  it('deletes only the selected player and their scores while retaining at least two players', () => {
+    const store = startSession()
+    completeFirstRound(store)
+    store.addLatePlayer({
+      playerName: 'Taylor',
+      afterSeatIndex: null,
+      joinCurrentRound: true,
+      previousScoreMode: 'blank',
+      groupIndex: null
+    })
+    store.updateCellScore(1, '3', 7)
+    store.updateCellScore(2, '3', 4)
+    store.deletePlayer(3)
+
+    expect(store.players.map(player => player.playerName)).toEqual(['Alex', 'Sam'])
+    expect(store.rounds[0]?.scores).toEqual({ '1': -10, '2': 5 })
+    expect(store.rounds[1]?.scores).toEqual({ '1': null, '2': null })
+    const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
+    expect(history[0].rounds[0].scores).toEqual({ '1': -10, '2': 5 })
+    expect(() => store.deletePlayer(2)).toThrow('At least two players must remain.')
+    expect(store.players).toHaveLength(2)
+  })
+
+  it('reports a storage failure when player changes cannot be saved', () => {
+    const store = startSession()
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage is full', 'QuotaExceededError')
+    })
+
+    try {
+      store.updatePlayer(1, 'Alexander', 'unchanged')
+      expect(store.players[0]?.playerName).toBe('Alexander')
+      expect(store.errorMessage).toContain('could not save the player changes')
+    } finally {
+      setItem.mockRestore()
+    }
+  })
+
+  it('uses the first player by default and rotates from a chosen starter without changing scores', () => {
+    const store = startSession()
+    store.addLatePlayer({
+      playerName: 'Taylor',
+      afterSeatIndex: null,
+      joinCurrentRound: true,
+      previousScoreMode: 'blank',
+      groupIndex: null
+    })
+    store.updateCellScore(1, '1', -10)
+    expect(store.firstStarterSeatIndex).toBe(1)
+    expect(Object.values(store.starterTrackingByRound)).toEqual([1, 2, 3])
+
+    store.setFirstStarter(2)
+    expect(Object.values(store.starterTrackingByRound)).toEqual([2, 3, 1])
+    expect(store.rounds[0]?.scores['1']).toBe(-10)
+    store.updatePlayer(2, 'Samantha', 'first')
+    expect(store.firstStarterSeatIndex).toBe(2)
+    expect(Object.values(store.starterTrackingByRound)).toEqual([2, 1, 3])
+  })
+
+  it('persists the selected starter for active, paused, and completed sessions', () => {
+    const store = startSession()
+    store.setFirstStarter(2)
+    expect(localStorage.getItem('swipe_game_history')).toBeNull()
+    const saved = JSON.parse(localStorage.getItem('ace_active_session_swipe') || '{}')
+    expect(saved.firstStarterSeatIndex).toBe(2)
+    store.firstStarterSeatIndex = 1
+    store.loadPersistedSession('swipe')
+    expect(store.firstStarterSeatIndex).toBe(2)
+
+    completeFirstRound(store)
+    store.pauseCurrentSession()
+    const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
+    store.firstStarterSeatIndex = 1
+    store.loadSessionById(history[0].id, 'swipe')
+    expect(store.firstStarterSeatIndex).toBe(2)
+    expect(store.starterTrackingByRound[2]).toBe(1)
+
+    store.isCompleted = true
+    store.endCurrentSession()
+    const completed = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
+    expect(completed[0].firstStarterSeatIndex).toBe(2)
+    store.loadSessionById(completed[0].id, 'swipe')
+    expect(store.firstStarterSeatIndex).toBe(2)
+  })
+
+  it('defaults older saved sessions to the first listed player and resets for a new game', () => {
+    const store = startSession()
+    const saved = JSON.parse(localStorage.getItem('ace_active_session_swipe') || '{}')
+    delete saved.firstStarterSeatIndex
+    delete saved.currentStarterSeatIndex
+    localStorage.setItem('ace_active_session_swipe', JSON.stringify(saved))
+    store.firstStarterSeatIndex = 2
+    store.loadPersistedSession('swipe')
+    expect(store.firstStarterSeatIndex).toBe(1)
+
+    completeFirstRound(store)
+    store.pauseCurrentSession()
+    const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
+    delete history[0].firstStarterSeatIndex
+    delete history[0].currentStarterSeatIndex
+    localStorage.setItem('swipe_game_history', JSON.stringify(history))
+    store.firstStarterSeatIndex = 2
+    store.loadSessionById(history[0].id, 'swipe')
+    expect(store.firstStarterSeatIndex).toBe(1)
+    expect(store.currentStarterSeatIndex).toBe(2)
+
+    store.initializeSession(swipeConfig, ['Jordan', 'Taylor'])
+    expect(store.firstStarterSeatIndex).toBe(store.players[0]?.seatIndex)
+  })
+
+  it('keeps the first starter when players join or move, and replaces a deleted starter', () => {
+    const store = startSession()
+    store.setFirstStarter(2)
+    store.addLatePlayer({
+      playerName: 'Taylor',
+      afterSeatIndex: 'first',
+      joinCurrentRound: true,
+      previousScoreMode: 'blank',
+      groupIndex: null
+    })
+    expect(store.firstStarterSeatIndex).toBe(2)
+    store.updatePlayer(2, 'Samantha', 'first')
+    expect(store.firstStarterSeatIndex).toBe(2)
+    expect(store.deletePlayer(2)?.playerName).toBe('Taylor')
+    expect(store.firstStarterSeatIndex).toBe(3)
+    expect(store.starterTrackingByRound[1]).toBe(3)
+  })
+
+  it('reports an invalid saved starter and falls back to the first player', () => {
+    const store = startSession()
+    const saved = JSON.parse(localStorage.getItem('ace_active_session_swipe') || '{}')
+    saved.firstStarterSeatIndex = 99
+    localStorage.setItem('ace_active_session_swipe', JSON.stringify(saved))
+    store.loadPersistedSession('swipe')
+    expect(store.firstStarterSeatIndex).toBe(1)
+    expect(store.errorMessage).toContain('saved starting player is unavailable')
+  })
+
+  it('locks manual starter changes after round one', () => {
+    const store = startSession()
+    store.setFirstStarter(2)
+    completeFirstRound(store)
+    expect(store.currentStarterSeatIndex).toBe(1)
+    expect(() => store.setFirstStarter(1)).toThrow('The starting player cannot be changed')
+    expect(store.currentStarterSeatIndex).toBe(1)
+  })
+
+  it('keeps the current starter through other roster changes and advances when they are deleted', () => {
+    const store = useGameSessionStore()
+    store.initializeSession({ ...swipeConfig, totalRounds: 8 }, ['Alex', 'Sam', 'Taylor', 'Jordan'])
+    store.completeCurrentRound()
+    store.completeCurrentRound()
+    expect(store.currentStarterSeatIndex).toBe(3)
+
+    expect(store.deletePlayer(1)).toBeNull()
+    expect(store.currentStarterSeatIndex).toBe(3)
+    store.pauseCurrentSession()
+    const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
+    store.loadSessionById(history[0].id, 'swipe')
+    expect(store.currentStarterSeatIndex).toBe(3)
+    expect(store.errorMessage).toBeNull()
+
+    store.updatePlayer(2, 'Sam', null)
+    store.addLatePlayer({
+      playerName: 'Morgan',
+      afterSeatIndex: 'first',
+      joinCurrentRound: true,
+      previousScoreMode: 'blank',
+      groupIndex: null
+    })
+    expect(store.currentStarterSeatIndex).toBe(3)
+    expect(store.deletePlayer(3)?.playerName).toBe('Jordan')
+    expect(store.currentStarterSeatIndex).toBe(4)
+    store.completeCurrentRound()
+    expect(store.currentStarterSeatIndex).toBe(2)
+  })
+
+  it('wraps to the first remaining player when the last starter is deleted', () => {
+    const store = useGameSessionStore()
+    store.initializeSession(swipeConfig, ['Alex', 'Sam', 'Taylor'])
+    store.setFirstStarter(3)
+    expect(store.deletePlayer(3)?.playerName).toBe('Alex')
+    expect(store.currentStarterSeatIndex).toBe(1)
+    expect(store.firstStarterSeatIndex).toBe(1)
+  })
+
+  it('uses the next player when a starter is deleted after a full rotation', () => {
+    const store = useGameSessionStore()
+    store.initializeSession({ ...swipeConfig, totalRounds: 6 }, ['Alex', 'Sam', 'Taylor'])
+    for (let round = 0; round < 4; round++) store.completeCurrentRound()
+    expect(store.currentStarterSeatIndex).toBe(2)
+    expect(store.deletePlayer(2)?.playerName).toBe('Taylor')
+    expect(store.currentStarterSeatIndex).toBe(3)
+    store.completeCurrentRound()
+    expect(store.currentStarterSeatIndex).toBe(1)
+  })
+
+  it('surfaces storage failures when saving the first starter', () => {
+    const store = startSession()
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage is full', 'QuotaExceededError')
+    })
+    try {
+      store.setFirstStarter(2)
+      expect(store.errorMessage).toContain('could not save the starting player')
+    } finally {
+      setItem.mockRestore()
+    }
   })
 
   it('resumes a paused session and saves later score edits', () => {

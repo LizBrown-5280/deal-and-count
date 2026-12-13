@@ -86,7 +86,7 @@ describe('SetupWizardPanel keyboard player entry', () => {
 
   it('submits grouped individual scoring with block seating', async () => {
     const wrapper = mountSetup()
-    await wrapper.findAll('button').find(button => button.text() === 'GROUP SCORING')?.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'TEAM SCORING')?.trigger('click')
     await wrapper.findAll('button').find(button => button.text() === 'SITTING TOGETHER (BLOCK)')?.trigger('click')
 
     const inputs = flatPlayerInputs(wrapper)
@@ -98,16 +98,16 @@ describe('SetupWizardPanel keyboard player entry', () => {
       config: { reportingMode: 'individual_inputs', groupingStyle: 'block_seats', totalGroups: 2 },
       playerNames: ['Alex', 'Sam'],
       structuredGroups: [
-        { id: 'g1', name: 'Group 1', players: ['Alex'] },
-        { id: 'g2', name: 'Group 2', players: ['Sam'] }
+        { id: 'g1', name: 'Team 1', players: ['Alex'] },
+        { id: 'g2', name: 'Team 2', players: ['Sam'] }
       ]
     })
   })
 
   it('submits shared group scoring with the entered group rosters', async () => {
     const wrapper = mountSetup()
-    await wrapper.findAll('button').find(button => button.text() === 'GROUP SCORING')?.trigger('click')
-    await wrapper.findAll('button').find(button => button.text() === 'SINGLE GROUP INPUT')?.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'TEAM SCORING')?.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'SINGLE TEAM INPUT')?.trigger('click')
 
     const inputs = flatPlayerInputs(wrapper)
     await inputs[0]?.setValue('Alex')
@@ -118,10 +118,62 @@ describe('SetupWizardPanel keyboard player entry', () => {
       config: { reportingMode: 'shared_team_input', groupingStyle: 'alternating_seats', totalGroups: 2 },
       playerNames: ['Alex', 'Sam'],
       structuredGroups: [
-        { name: 'Group 1', players: ['Alex'] },
-        { name: 'Group 2', players: ['Sam'] }
+        { name: 'Team 1', players: ['Alex'] },
+        { name: 'Team 2', players: ['Sam'] }
       ]
     })
+  })
+
+  it('uses team wording for setup, validation, and new default names', async () => {
+    const wrapper = mountSetup()
+    await wrapper.findAll('button').find(button => button.text() === 'TEAM SCORING')?.trigger('click')
+    const teamCount = wrapper.findAll('label').find(label => label.text().includes('Number of Teams'))!.get('input')
+    await teamCount.setValue('1')
+    expect(wrapper.get('[role="alert"]').text()).toBe('A team game needs at least two teams.')
+    await teamCount.setValue('3')
+    await wrapper.findAll('button').find(button => button.text() === 'SINGLE TEAM INPUT')?.trigger('click')
+    expect(wrapper.text()).toContain('Team Assignments')
+    expect(wrapper.findAll('button[aria-label^="Edit Team"]').map(button => button.attributes('aria-label')))
+      .toEqual(['Edit Team 1 name', 'Edit Team 2 name', 'Edit Team 3 name'])
+    await wrapper.get('button[type="submit"]').trigger('submit')
+    expect(wrapper.get('[role="alert"]').text()).toBe('Add players to at least two teams.')
+    wrapper.unmount()
+  })
+
+  it('edits team names explicitly and prevents starting with an unfinished edit', async () => {
+    const wrapper = mountSetup()
+    await wrapper.findAll('button').find(button => button.text() === 'TEAM SCORING')!.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'SINGLE TEAM INPUT')!.trigger('click')
+    await flatPlayerInputs(wrapper)[0]!.setValue('Alex')
+    await flatPlayerInputs(wrapper)[2]!.setValue('Sam')
+
+    await wrapper.get('button[aria-label="Edit Team 1 name"]').trigger('click')
+    const nameInput = wrapper.get<HTMLInputElement>('input[aria-label="Team name for Team 1"]')
+    expect(document.activeElement).toBe(nameInput.element)
+    await nameInput.setValue(' ')
+    await wrapper.get('button[aria-label="Save name for Team 1"]').trigger('click')
+    expect(wrapper.get('[role="alert"]').text()).toBe('Enter a team name.')
+    await nameInput.setValue('  wild cards  ')
+    await wrapper.get('button[type="submit"]').trigger('submit')
+    expect(wrapper.emitted('complete')).toBeUndefined()
+    expect(wrapper.text()).toContain('Save or cancel the team name edits before starting.')
+    await nameInput.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.find('input[aria-label="Team name for Team 1"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('button[aria-label="Edit Wild Cards name"]').element)
+
+    await wrapper.get('button[aria-label="Edit Team 2 name"]').trigger('click')
+    await wrapper.get('input[aria-label="Team name for Team 2"]').setValue('Discarded')
+    await wrapper.findAll('button').find(button => button.text() === 'INDIVIDUAL SCORING')!.trigger('click')
+    await wrapper.get('button[type="submit"]').trigger('submit')
+    expect(wrapper.text()).toContain('Return to Single Team Input to save or cancel the team name edits.')
+    await wrapper.findAll('button').find(button => button.text() === 'TEAM SCORING')!.trigger('click')
+    await wrapper.get('input[aria-label="Team name for Team 2"]').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('button[aria-label="Edit Team 2 name"]').exists()).toBe(true)
+    await wrapper.get('button[type="submit"]').trigger('submit')
+    expect(wrapper.emitted('complete')?.[0]?.[0]).toMatchObject({
+      structuredGroups: [{ name: 'Wild Cards' }, { name: 'Team 2' }],
+    })
+    wrapper.unmount()
   })
 
   it('uses the Swipe preset limit without showing an editable Max Players setting', () => {
@@ -189,8 +241,8 @@ describe('SetupWizardPanel keyboard player entry', () => {
 
   it('hides every grouped Add Player control when the configured number of names have been entered', async () => {
     const wrapper = mountSetup()
-    await wrapper.findAll('button').find(button => button.text() === 'GROUP SCORING')?.trigger('click')
-    await wrapper.findAll('button').find(button => button.text() === 'SINGLE GROUP INPUT')?.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'TEAM SCORING')?.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'SINGLE TEAM INPUT')?.trigger('click')
 
     const maxPlayersInput = wrapper.findAll('label').find(label => label.text().includes('Max Players'))?.get('input')
     await maxPlayersInput?.setValue('4')
@@ -200,7 +252,7 @@ describe('SetupWizardPanel keyboard player entry', () => {
     await playerInputs[2]?.setValue('Taylor')
     await playerInputs[3]?.setValue('Jordan')
 
-    expect(wrapper.findAll('button').some(button => button.text() === '+ Add Player to Group')).toBe(false)
+    expect(wrapper.findAll('button').some(button => button.text() === '+ Add Player to Team')).toBe(false)
   })
 
   it('opts the setup form and player-name fields out of browser autofill', () => {
@@ -267,10 +319,10 @@ describe('SetupWizardPanel keyboard player entry', () => {
     const wrapper = mountSetup()
     const maxPlayersLabel = wrapper.findAll('label').find(label => label.text().includes('Max Players'))
     await maxPlayersLabel?.get('input').setValue('5')
-    await wrapper.findAll('button').find(button => button.text() === 'GROUP SCORING')?.trigger('click')
-    await wrapper.findAll('button').find(button => button.text() === 'SINGLE GROUP INPUT')?.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'TEAM SCORING')?.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'SINGLE TEAM INPUT')?.trigger('click')
 
-    const addPlayerButtons = wrapper.findAll('button').filter(button => button.text() === '+ Add Player to Group')
+    const addPlayerButtons = wrapper.findAll('button').filter(button => button.text() === '+ Add Player to Team')
     await addPlayerButtons[0]?.trigger('click')
     await addPlayerButtons[1]?.trigger('click')
 

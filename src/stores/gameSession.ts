@@ -22,7 +22,12 @@ export interface PlayerSeat {
   seatIndex: number
   playerName: string
   assignedTeamId: number
+  teamName?: string
+  teamMembers?: string[]
 }
+
+export type PlayerPosition = number | 'first' | null
+export type PlayerUpdatePosition = PlayerPosition | 'unchanged'
 
 export interface RoundRow {
   roundNumber: number
@@ -40,6 +45,8 @@ interface PersistedSessionEntry {
   rounds?: RoundRow[]
   currentRoundIndex?: number
   completedRounds?: number
+  firstStarterSeatIndex?: number | null
+  currentStarterSeatIndex?: number | null
   finalScores?: Record<string, number>
   completedCleanly?: boolean
 }
@@ -65,6 +72,8 @@ export const useGameSessionStore = defineStore('gameSession', () => {
   const rounds = ref<RoundRow[]>([])
   const currentRoundIndex = ref<number>(1)
   const completedRounds = ref<number>(0)
+  const firstStarterSeatIndex = ref<number | null>(null)
+  const currentStarterSeatIndex = ref<number | null>(null)
   const pendingPreviousSession = ref<{ mode: GameMode; id: string } | null>(null)
   const errorMessage = ref<string | null>(null)
 
@@ -95,6 +104,8 @@ const getStorageKey = () => {
       rounds: [...rounds.value],
       currentRoundIndex: currentRoundIndex.value,
       completedRounds: completedRounds.value,
+      firstStarterSeatIndex: firstStarterSeatIndex.value,
+      currentStarterSeatIndex: currentStarterSeatIndex.value,
       finalScores: Object.fromEntries(
         players.value.map(player => [player.seatIndex.toString(), individualTotals.value[player.seatIndex.toString()] || 0])
       ),
@@ -115,6 +126,27 @@ const getStorageKey = () => {
     )
   }
 
+  const restoreFirstStarter = (savedSeatIndex: number | null | undefined) => {
+    if (config.value.reportingMode !== 'individual_inputs' || config.value.groupingStyle !== 'single_person_scoring') return null
+    const firstPlayer = players.value[0]
+    if (savedSeatIndex == null) return firstPlayer?.seatIndex ?? null
+    if (players.value.some(player => player.seatIndex === savedSeatIndex)) return savedSeatIndex
+    errorMessage.value = 'The saved starting player is unavailable. The first player will start instead.'
+    return firstPlayer?.seatIndex ?? null
+  }
+
+  const restoreCurrentStarter = (savedSeatIndex: number | null | undefined) => {
+    if (config.value.reportingMode !== 'individual_inputs' || config.value.groupingStyle !== 'single_person_scoring') return null
+    if (savedSeatIndex != null) {
+      if (players.value.some(player => player.seatIndex === savedSeatIndex)) return savedSeatIndex
+      errorMessage.value = 'The saved starting player is unavailable. The first player will start instead.'
+      return players.value[0]?.seatIndex ?? null
+    }
+    if (players.value.length === 0) return null
+    const firstIndex = players.value.findIndex(player => player.seatIndex === firstStarterSeatIndex.value)
+    return players.value[((firstIndex < 0 ? 0 : firstIndex) + currentRoundIndex.value - 1) % players.value.length]?.seatIndex ?? null
+  }
+
   const loadPersistedSession = (mode: GameMode = config.value.mode) => {
     try {
       const saved = localStorage.getItem(getActiveSessionKey(mode))
@@ -128,6 +160,9 @@ const getStorageKey = () => {
         rounds.value = parsed.rounds
         currentRoundIndex.value = parsed.currentRoundIndex || 1
         completedRounds.value = parsed.completedRounds || Math.max(0, currentRoundIndex.value - 1)
+        firstStarterSeatIndex.value = parsed.firstStarterSeatIndex === null && parsed.currentStarterSeatIndex != null && completedRounds.value > 0
+          ? null : restoreFirstStarter(parsed.firstStarterSeatIndex)
+        currentStarterSeatIndex.value = restoreCurrentStarter(parsed.currentStarterSeatIndex)
         startedAt.value = parsed.startedAt || null
         console.log('⚡ ACE Store: Interrupted game data safely reloaded.')
       }
@@ -149,6 +184,9 @@ const getStorageKey = () => {
         rounds.value = matchedGame.rounds || []
         currentRoundIndex.value = matchedGame.currentRoundIndex || 1
         completedRounds.value = matchedGame.completedRounds || Math.max(0, currentRoundIndex.value - 1)
+        firstStarterSeatIndex.value = matchedGame.firstStarterSeatIndex === null && matchedGame.currentStarterSeatIndex != null && completedRounds.value > 0
+          ? null : restoreFirstStarter(matchedGame.firstStarterSeatIndex)
+        currentStarterSeatIndex.value = restoreCurrentStarter(matchedGame.currentStarterSeatIndex)
         isActive.value = !matchedGame.isCompleted
         isCompleted.value = matchedGame.isCompleted ?? false
         startedAt.value = matchedGame.startedAt || Date.now()
@@ -172,6 +210,8 @@ const getStorageKey = () => {
       rounds: rounds.value,
       currentRoundIndex: currentRoundIndex.value,
       completedRounds: completedRounds.value,
+      firstStarterSeatIndex: firstStarterSeatIndex.value,
+      currentStarterSeatIndex: currentStarterSeatIndex.value,
       startedAt: startedAt.value
     }))
   }
@@ -203,7 +243,8 @@ const getStorageKey = () => {
       players.value = (structuredGroups || []).map((g, idx) => ({
         seatIndex: idx + 1,
         playerName: g.name || `Team ${idx + 1}`,
-        assignedTeamId: idx + 1
+        assignedTeamId: idx + 1,
+        teamMembers: g.players.map(name => name.trim()).filter(Boolean)
       }))
     } else {
       players.value = validNames.map((name, index) => {
@@ -219,9 +260,15 @@ const getStorageKey = () => {
           assignedTeamId = groupMatch !== undefined && groupMatch !== -1 ? groupMatch + 1 : 1
         }
 
-        return { seatIndex, playerName: name, assignedTeamId }
+        const teamName = setupConfig.groupingStyle === 'block_seats'
+          ? structuredGroups?.[assignedTeamId - 1]?.name.trim()
+          : undefined
+        return { seatIndex, playerName: name, assignedTeamId, ...(teamName ? { teamName } : {}) }
       })
     }
+
+    firstStarterSeatIndex.value = restoreFirstStarter(null)
+    currentStarterSeatIndex.value = firstStarterSeatIndex.value
 
     totalTeamsCount = setupConfig.reportingMode === 'shared_team_input'
       ? players.value.length
@@ -248,11 +295,19 @@ const getStorageKey = () => {
     }
   }
 
+  const playerInsertIndex = (position: PlayerPosition, roster: PlayerSeat[]) => {
+    if (position === 'first') return 0
+    if (position === null) return roster.length
+    const index = roster.findIndex(player => player.seatIndex === position)
+    if (index === -1) throw new Error('The selected player position is no longer available.')
+    return index + 1
+  }
+
   const addLatePlayer = (payload: {
     playerName: string
-    afterSeatIndex: number | null
+    afterSeatIndex: PlayerPosition
     joinCurrentRound: boolean
-    previousScoreMode: 'blank' | 'median'
+    previousScoreMode: 'blank' | 'average'
     groupIndex: number | null
   }) => {
     const nextSeatIndex = players.value.reduce((highest, player) => Math.max(highest, player.seatIndex), 0) + 1
@@ -262,18 +317,31 @@ const getStorageKey = () => {
       playerName: payload.playerName,
       assignedTeamId
     }
-    const insertIndex = payload.afterSeatIndex === null
-      ? players.value.length
-      : players.value.findIndex(player => player.seatIndex === payload.afterSeatIndex) + 1
-    players.value.splice(insertIndex < 1 ? players.value.length : insertIndex, 0, newPlayer)
+    const previousRoundCount = rounds.value.filter(round => round.roundNumber < currentRoundIndex.value).length
+    if (payload.previousScoreMode === 'average' && previousRoundCount === 0) {
+      throw new Error('Average scores are available after the first round.')
+    }
+
+    let baseScore = 0
+    let remainingPoints = 0
+    if (payload.previousScoreMode === 'average') {
+      if (players.value.length === 0) throw new Error('Add players before calculating an average.')
+      const total = players.value.reduce((sum, player) => sum + (individualTotals.value[player.seatIndex.toString()] ?? 0), 0)
+      const mean = total / players.value.length
+      const roundedAverage = Math.sign(mean) * Math.round(Math.abs(mean))
+      baseScore = Math.trunc(roundedAverage / previousRoundCount)
+      remainingPoints = roundedAverage - baseScore * previousRoundCount
+    }
+    const insertIndex = playerInsertIndex(payload.afterSeatIndex, players.value)
+    players.value.splice(insertIndex, 0, newPlayer)
 
     rounds.value.forEach(round => {
       const key = nextSeatIndex.toString()
       let score: number | null = null
-      if (payload.previousScoreMode === 'median' && round.roundNumber < currentRoundIndex.value) {
-        const values = Object.values(round.scores).filter((value): value is number => typeof value === 'number').sort((a, b) => a - b)
-        const middle = Math.floor(values.length / 2)
-        score = values.length === 0 ? null : values.length % 2 === 0 ? ((values[middle - 1] ?? 0) + (values[middle] ?? 0)) / 2 : values[middle] ?? null
+      if (payload.previousScoreMode === 'average' && round.roundNumber < currentRoundIndex.value) {
+        const extraPoint = Math.sign(remainingPoints)
+        score = baseScore + extraPoint
+        remainingPoints -= extraPoint
       }
       round.scores[key] = score
     })
@@ -281,9 +349,84 @@ const getStorageKey = () => {
     persistCurrentSession()
   }
 
+  const persistPlayerChanges = () => {
+    try {
+      persistCurrentSession()
+    } catch (error) {
+      if (!(error instanceof DOMException) && !(error instanceof SyntaxError)) throw error
+      errorMessage.value = 'We could not save the player changes. Your current entries remain on screen.'
+    }
+  }
+
+  const updatePlayer = (seatIndex: number, playerName: string, position: PlayerUpdatePosition) => {
+    const player = players.value.find(item => item.seatIndex === seatIndex)
+    const trimmedName = playerName.trim()
+    if (!player) throw new Error('The selected player is no longer available.')
+    if (!trimmedName) throw new Error('Enter a player name.')
+
+    const updatedPlayers = players.value.filter(item => item.seatIndex !== seatIndex)
+    const insertIndex = position === 'unchanged'
+      ? players.value.findIndex(item => item.seatIndex === seatIndex)
+      : playerInsertIndex(position, updatedPlayers)
+    player.playerName = trimmedName
+    updatedPlayers.splice(insertIndex, 0, player)
+    players.value = updatedPlayers
+    persistPlayerChanges()
+  }
+
+  const deletePlayer = (seatIndex: number) => {
+    if (players.value.length <= 2) throw new Error('At least two players must remain.')
+    if (!players.value.some(player => player.seatIndex === seatIndex)) {
+      throw new Error('The selected player is no longer available.')
+    }
+
+    const deletedIndex = players.value.findIndex(player => player.seatIndex === seatIndex)
+    const replacementStarter = currentStarterSeatIndex.value === seatIndex
+      ? players.value[(deletedIndex + 1) % players.value.length] : null
+    if (currentStarterSeatIndex.value === seatIndex && !replacementStarter) {
+      throw new Error('No starting player is available.')
+    }
+    players.value = players.value.filter(player => player.seatIndex !== seatIndex)
+    if (replacementStarter) currentStarterSeatIndex.value = replacementStarter.seatIndex
+    if (firstStarterSeatIndex.value === seatIndex) {
+      firstStarterSeatIndex.value = completedRounds.value === 0 ? currentStarterSeatIndex.value : null
+    }
+    rounds.value.forEach(round => { delete round.scores[seatIndex.toString()] })
+    persistPlayerChanges()
+    return replacementStarter
+  }
+
+  const setFirstStarter = (seatIndex: number) => {
+    if (!isActive.value || isCompleted.value || completedRounds.value > 0 || currentRoundIndex.value !== 1 || config.value.reportingMode !== 'individual_inputs' || config.value.groupingStyle !== 'single_person_scoring') {
+      throw new Error('The starting player cannot be changed on this score page.')
+    }
+    if (!players.value.some(player => player.seatIndex === seatIndex)) {
+      throw new Error('The selected starting player is no longer available.')
+    }
+    firstStarterSeatIndex.value = seatIndex
+    currentStarterSeatIndex.value = seatIndex
+    try {
+      saveActiveSessionToScratchpad()
+      const rawHistory = localStorage.getItem(getStorageKey())
+      const history = (rawHistory ? JSON.parse(rawHistory) : []) as PersistedSessionEntry[]
+      if (completedRounds.value > 0 || history.some(game => game.id === startedAt.value?.toString())) {
+        syncSessionToHistory()
+      }
+    } catch (error) {
+      if (!(error instanceof DOMException) && !(error instanceof SyntaxError)) throw error
+      errorMessage.value = 'We could not save the starting player. Your current entries remain on screen.'
+    }
+  }
+
   const completeCurrentRound = () => {
     if (isCompleted.value || completedRounds.value >= config.value.totalRounds) return
 
+    if (completedRounds.value + 1 < config.value.totalRounds && currentStarterSeatIndex.value !== null) {
+      const currentIndex = players.value.findIndex(player => player.seatIndex === currentStarterSeatIndex.value)
+      const nextPlayer = currentIndex < 0 ? undefined : players.value[(currentIndex + 1) % players.value.length]
+      if (!nextPlayer) throw new Error('The current starting player is no longer available.')
+      currentStarterSeatIndex.value = nextPlayer.seatIndex
+    }
     completedRounds.value++
     if (completedRounds.value >= config.value.totalRounds) {
       isCompleted.value = true
@@ -335,6 +478,8 @@ const getStorageKey = () => {
     startedAt.value = null
     completedRounds.value = 0
     currentRoundIndex.value = 1
+    firstStarterSeatIndex.value = null
+    currentStarterSeatIndex.value = null
     isActive.value = false
     isCompleted.value = false
     pendingPreviousSession.value = null
@@ -364,6 +509,8 @@ const getStorageKey = () => {
           rounds: [...rounds.value],
           currentRoundIndex: currentRoundIndex.value,
           completedRounds: completedRounds.value,
+          firstStarterSeatIndex: firstStarterSeatIndex.value,
+          currentStarterSeatIndex: currentStarterSeatIndex.value,
           finalScores: finalCalculatedScores,
           completedCleanly: isCompleted.value,
           isCompleted: isCompleted.value,
@@ -381,6 +528,8 @@ const getStorageKey = () => {
       startedAt.value = null
       completedRounds.value = 0
       currentRoundIndex.value = 1
+      firstStarterSeatIndex.value = null
+      currentStarterSeatIndex.value = null
       isActive.value = false
       isCompleted.value = false
     } catch {
@@ -457,8 +606,13 @@ const getStorageKey = () => {
     const dealerMap: Record<number, number> = {}
     const totalPlayers = players.value.length
     if (totalPlayers === 0) return dealerMap
+    const chosenStarterIndex = players.value.findIndex(player => player.seatIndex === firstStarterSeatIndex.value)
+    const startingIndex = chosenStarterIndex < 0 ? 0 : chosenStarterIndex
+    const currentStarterIndex = players.value.findIndex(player => player.seatIndex === currentStarterSeatIndex.value)
     rounds.value.forEach((r) => {
-      const starterIndex = (r.roundNumber - 1) % totalPlayers
+      const starterIndex = currentStarterIndex >= 0 && r.roundNumber >= currentRoundIndex.value
+        ? (currentStarterIndex + r.roundNumber - currentRoundIndex.value) % totalPlayers
+        : (startingIndex + r.roundNumber - 1) % totalPlayers
       const activePlayer = players.value[starterIndex]
 
       if (activePlayer) {
@@ -478,10 +632,15 @@ const getStorageKey = () => {
     rounds,
     currentRoundIndex,
     completedRounds,
+    firstStarterSeatIndex,
+    currentStarterSeatIndex,
     startedAt,
     initializeSession,
     updateCellScore,
     addLatePlayer,
+    updatePlayer,
+    deletePlayer,
+    setFirstStarter,
     completeCurrentRound,
     persistCurrentSession,
     pauseCurrentSession,

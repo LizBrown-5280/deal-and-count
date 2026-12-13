@@ -28,9 +28,9 @@ function createPlayers(count: 4 | 6): PlayerDraft[] {
 }
 
 const sessionTypeOptions = [
-  { value: 'bothTeams' as const, label: 'Both Teams', description: 'Track detailed scoring for both groups.' },
+  { value: 'bothTeams' as const, label: 'Both Teams', description: 'Track detailed scoring for both teams.' },
   { value: 'myTeamOnly' as const, label: 'My Team Only', description: "Track our details and their total only." },
-  { value: 'totalScoresOnly' as const, label: 'Totals Only', description: 'Enter one total per group for each round.' },
+  { value: 'totalScoresOnly' as const, label: 'Totals Only', description: 'Enter one total per team for each round.' },
 ]
 
 const groups = computed(() => ({
@@ -79,7 +79,7 @@ const submit = () => {
       </fieldset>
 
       <fieldset class="rounded-xl border border-slate-700/60 bg-slate-950/30 px-3.5 pb-4 pt-1">
-        <legend class="px-1.5 text-xs font-black uppercase tracking-wider text-slate-400">Group Seating</legend>
+        <legend class="px-1.5 text-xs font-black uppercase tracking-wider text-slate-400">Team Seating</legend>
         <div class="mt-3 grid gap-3 sm:grid-cols-2">
           <div class="rounded-xl border border-purple-500/20 bg-purple-950/20 p-3">
             <h2 class="text-xs font-black uppercase tracking-wider text-purple-300">We</h2>

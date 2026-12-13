@@ -6,11 +6,13 @@ const { thankYou, farewell } = nextLeaderboardMessage()
 interface LeaderboardEntry {
   displayName: string
   totalScore: number
+  members?: string[]
 }
 
-defineProps<{
+withDefaults(defineProps<{
   entries: LeaderboardEntry[]
-}>()
+  teamMode?: boolean
+}>(), { teamMode: false })
 
 const emit = defineEmits<{
   (event: 'finish'): void
@@ -40,13 +42,15 @@ const emit = defineEmits<{
             :key="`${entry.displayName}-${index}`"
             class="text-center space-y-1 group"
           >
-            <p class="text-[10px] font-black tracking-widest text-amber-400/60 uppercase flex items-center justify-center space-x-1">
+            <p v-if="!teamMode" class="text-[10px] font-black tracking-widest text-amber-400/60 uppercase flex items-center justify-center space-x-1">
               <span v-if="index === entries.length - 1">✍️</span>
               <span>{{ index === entries.length - 1 ? 'Scorekeeper' : `Seat ${index + 1}` }}</span>
             </p>
             <h3 class="text-2xl font-black text-white tracking-wide group-hover:text-amber-200 transition-colors duration-200 uppercase">
               {{ entry.displayName }}
             </h3>
+            <p v-if="teamMode && entry.members?.length" class="text-sm font-bold text-slate-300">{{ entry.members.join(' · ') }}</p>
+            <p v-else-if="teamMode" class="text-xs text-slate-500">Team members not recorded for this game.</p>
             <p class="font-mono text-sm font-bold text-slate-400 tracking-wider">
               Logged a grand tally of <span class="text-amber-300 font-black">{{ entry.totalScore }}</span> points
             </p>
