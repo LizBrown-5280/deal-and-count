@@ -6,6 +6,7 @@ import AddLatePlayerModal from './AddLatePlayerModal.vue'
 import FinalLeaderBoard from '@/components/FinalLeaderBoard.vue'
 import FinalWinnerPanel from '@/components/FinalWinnerPanel.vue'
 import { useGameSessionStore, type ACEConfig } from '@/stores/gameSession'
+import { useSwipeSettingsStore } from '@/stores/swipeSettings'
 
 const config: ACEConfig = {
   mode: 'swipe',
@@ -34,6 +35,115 @@ describe('AceScorePad end-game workflows', () => {
   beforeEach(() => {
     localStorage.clear()
     setActivePinia(createPinia())
+  })
+
+  it.each(['lowest_wins', 'highest_wins'] as const)('cycles whole-row totals sorting for %s without changing seating', async winCondition => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useGameSessionStore()
+    store.initializeSession({ ...config, winCondition, useQuickFill: true }, ['Alex', 'Sam', 'Jamie', 'Taylor'])
+    const scores = [5, -10, 5, 2]
+    scores.forEach((score, index) => store.updateCellScore(1, String(index + 1), score))
+    const wrapper = mountScorePad(pinia)
+    const names = () => wrapper.findAll('tbody .player-name-full').map(name => name.text())
+    const sort = () => wrapper.get('th[aria-sort] button').trigger('click')
+    const originalPlayers = JSON.stringify(store.players)
+    const originalRounds = JSON.stringify(store.rounds)
+    const quickFillNames = () => wrapper.findAll('.quick-fill-name').map(name => name.text())
+    const originalQuickFill = quickFillNames()
+
+    expect(names()).toEqual(['Alex', 'Sam', 'Jamie', 'Taylor'])
+    await sort()
+    expect(names()).toEqual(winCondition === 'lowest_wins'
+      ? ['Sam', 'Taylor', 'Alex', 'Jamie'] : ['Alex', 'Jamie', 'Taylor', 'Sam'])
+    expect(wrapper.get('th[aria-sort]').attributes('aria-sort')).toBe(winCondition === 'lowest_wins' ? 'ascending' : 'descending')
+    for (const row of wrapper.findAll('tbody tr')) {
+      const name = row.get('.player-name-full').text()
+      const score = { Alex: '5', Sam: '-10', Jamie: '5', Taylor: '2' }[name]
+      expect(row.get<HTMLInputElement>('input').element.value).toBe(score)
+      expect(row.get('.sticky-total-right').text()).toBe(score)
+    }
+    expect(JSON.stringify(store.players)).toBe(originalPlayers)
+    expect(JSON.stringify(store.rounds)).toBe(originalRounds)
+    expect(quickFillNames()).toEqual(originalQuickFill)
+    expect(wrapper.get('[data-starter-control]').attributes('aria-label')).toContain('Alex starts')
+    await sort()
+    expect(names()).toEqual(winCondition === 'lowest_wins'
+      ? ['Alex', 'Jamie', 'Taylor', 'Sam'] : ['Sam', 'Taylor', 'Alex', 'Jamie'])
+    await sort()
+    expect(names()).toEqual(['Alex', 'Sam', 'Jamie', 'Taylor'])
+    expect(wrapper.get('th[aria-sort]').attributes('aria-sort')).toBe('none')
+    wrapper.unmount()
+  })
+
+  it('keeps sorted rows steady while totals change and uses fresh totals on the next click', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useGameSessionStore()
+    store.initializeSession(config, ['Alex', 'Sam'])
+    store.updateCellScore(1, '1', 5)
+    store.updateCellScore(1, '2', -10)
+    const wrapper = mountScorePad(pinia)
+    const names = () => wrapper.findAll('tbody .player-name-full').map(name => name.text())
+    await wrapper.get('th[aria-sort] button').trigger('click')
+    expect(names()).toEqual(['Sam', 'Alex'])
+    await wrapper.findAll('tbody tr')[0]!.get('input').setValue('20')
+    expect(names()).toEqual(['Sam', 'Alex'])
+    expect(wrapper.findAll('tbody tr')[0]!.get('.sticky-total-right').text()).toBe('20')
+    await wrapper.get('th[aria-sort] button').trigger('click')
+    expect(names()).toEqual(['Sam', 'Alex'])
+    wrapper.unmount()
+  })
+
+  it('resets sorting when the roster is moved, expanded, or reduced', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useGameSessionStore()
+    store.initializeSession(config, ['Alex', 'Sam', 'Jamie'])
+    const wrapper = mountScorePad(pinia)
+    const sort = () => wrapper.get('th[aria-sort] button').trigger('click')
+    const expectOriginal = () => {
+      expect(wrapper.get('th[aria-sort]').attributes('aria-sort')).toBe('none')
+      expect(wrapper.findAll('tbody .player-name-full').map(name => name.text())).toEqual(store.players.map(player => player.playerName))
+    }
+    await sort()
+    store.updatePlayer(1, 'Alex', null)
+    await wrapper.vm.$nextTick()
+    expectOriginal()
+    await sort()
+    store.addLatePlayer({ playerName: 'Taylor', afterSeatIndex: null, joinCurrentRound: true, previousScoreMode: 'blank', groupIndex: null })
+    await wrapper.vm.$nextTick()
+    expectOriginal()
+    await sort()
+    store.deletePlayer(2)
+    await wrapper.vm.$nextTick()
+    expectOriginal()
+    wrapper.unmount()
+  })
+
+  it.each(['individual_inputs', 'shared_team_input'] as const)('sorts existing %s team rows in either totals position', async reportingMode => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useGameSessionStore()
+    store.initializeSession(
+      { ...config, mode: 'adaptive', reportingMode, groupingStyle: 'block_seats', totalGroups: 2 },
+      ['Alex', 'Sam'],
+      [{ name: 'Fire', players: ['Alex'] }, { name: 'Ice', players: ['Sam'] }]
+    )
+    store.updateCellScore(1, reportingMode === 'shared_team_input' ? 'team_1' : '1', 10)
+    store.updateCellScore(1, reportingMode === 'shared_team_input' ? 'team_2' : '2', 2)
+    const wrapper = mountScorePad(pinia)
+    for (const placement of ['end', 'rightOfPlayers'] as const) {
+      useSwipeSettingsStore().settings.totalColumnPlacement = placement
+      await wrapper.vm.$nextTick()
+      await wrapper.get('th[aria-sort] button').trigger('click')
+      expect(wrapper.findAll('tbody .player-name-full').map(name => name.text())).toEqual(
+        reportingMode === 'shared_team_input' ? ['Team: Ice', 'Team: Fire'] : ['Sam', 'Alex']
+      )
+      await wrapper.get('th[aria-sort] button').trigger('click')
+      await wrapper.get('th[aria-sort] button').trigger('click')
+    }
+    wrapper.unmount()
   })
 
   it('shows the winner overlay after validating the final round', async () => {

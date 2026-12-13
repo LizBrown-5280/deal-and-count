@@ -2,6 +2,9 @@
 import { nextTick, ref, watch } from 'vue'
 import type { GameSettings } from '@/types/settings'
 import { newestReleaseNotes, releaseNotes } from '@/content/releaseNotes'
+import { useReleaseNotesStore } from '@/stores/releaseNotes'
+
+const releaseNotesStore = useReleaseNotesStore()
 
 const settings = defineModel<GameSettings>({ required: true })
 
@@ -23,6 +26,7 @@ watch(() => props.isOpen, isOpen => {
 
 const openNotes = async () => {
   showReleaseNotes.value = true
+  releaseNotesStore.markRead()
   await nextTick()
   backButton.value?.focus()
 }
@@ -81,7 +85,7 @@ const closeNotes = async () => {
         </div>
 
         <div class="space-y-3">
-          <span class="block text-xs font-black tracking-wider text-slate-400 uppercase">Total Column Placement</span>
+          <span class="block text-xs font-black tracking-wider text-slate-400 uppercase">Totals Column Placement</span>
           <div class="grid grid-cols-2 gap-3">
             <label class="flex items-center space-x-3 bg-slate-900/30 border border-slate-700/60 p-3 rounded-xl cursor-pointer select-none active:bg-slate-700/20">
               <input type="radio" value="end" v-model="settings.totalColumnPlacement" autocomplete="off" class="w-4 h-4 accent-blue-500" />
@@ -99,8 +103,9 @@ const closeNotes = async () => {
           <span class="font-mono text-slate-400">{{ settings.version }}</span>
         </div>
 
-        <button ref="notesButton" type="button" class="text-sm font-bold text-blue-300 underline hover:text-blue-200" @click="openNotes">
+        <button ref="notesButton" type="button" :aria-description="releaseNotesStore.hasUnreadNotes ? 'Unread release notes' : undefined" class="relative text-sm font-bold text-blue-300 underline hover:text-blue-200" @click="openNotes">
           Release Notes
+          <span v-if="releaseNotesStore.hasUnreadNotes" aria-hidden="true" data-unread-release-notes class="absolute -right-3 top-0 h-2 w-2 rounded-full bg-yellow-400 ring-1 ring-slate-900"></span>
         </button>
 
         <button
@@ -125,6 +130,7 @@ const closeNotes = async () => {
         <button ref="backButton" type="button" class="font-bold text-blue-300 hover:text-blue-200" @click="closeNotes">Back</button>
       </div>
       <p v-if="!sortedNotes.length" class="mt-5 text-sm text-slate-400">No release notes are available yet.</p>
+      <p v-if="releaseNotesStore.storageError" role="alert" class="mt-4 text-sm text-rose-300">{{ releaseNotesStore.storageError }}</p>
       <article v-for="note in sortedNotes" :key="note.version" class="mt-6">
         <h3 class="text-lg font-black text-slate-400">Version {{ note.version }}<span v-if="note.draft" class="ml-2 text-xs text-amber-300">DRAFT</span></h3>
         <p class="mt-1 text-xs text-slate-400">{{ note.date || 'Release date to be announced' }}</p>

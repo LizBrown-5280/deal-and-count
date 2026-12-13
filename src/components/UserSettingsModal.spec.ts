@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import UserSettingsModal from './UserSettingsModal.vue'
 import { newestReleaseNotes, type ReleaseNote } from '@/content/releaseNotes'
@@ -14,6 +15,7 @@ describe('release notes in settings', () => {
 
   it('opens the notes and returns to the same settings', async () => {
     const wrapper = mount(UserSettingsModal, {
+      global: { plugins: [createPinia()] },
       attachTo: document.body,
       props: {
         isOpen: true,

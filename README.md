@@ -50,6 +50,8 @@ A game moves through three panels inside `src/views/AceGameView.vue`:
 
 Before advancing from the first round, use **Back to Setup** to update the game. Entered scores are cleared after confirmation; canceling setup returns to the cleared scorepad. After advancing, **Pause Game** returns to the scoring-pages list. In Canasta, selecting any later round locks setup, even if you return to round 1; older pages without a saved progress marker remain locked to protect scores.
 
+In ACE and its presets, click **Totals** to sort entire score rows: leaders first using Winning Score, then the opposite direction, then original seating/team order. Rows stay steady while scores change. Successfully advancing to the next round or changing the seating/team roster restores original order; sorting never changes seating or starting-player rotation.
+
 When adding a player to an individual game after the first round, you can fill their previous scores with the rounded average of the existing players' current totals. That total is spread across previous rounds; the current round remains blank.
 
 ACE and Swipe allow drop-ins by default. Clear **Allow Drop-Ins** in setup to hide Add Player on the scorepad. For alternating-seat teams, choose the new player's team and seat; the seating may no longer alternate. In shared-score games, a drop-in joins the team roster without changing team scores.
@@ -70,6 +72,7 @@ There is no backend. Everything lives in the browser's `localStorage`:
 - `ace_active_session` — the game currently in progress
 - `<mode>_game_history` — completed games, e.g. `swipe_game_history`
 - `dc_release_notes_seen:<version>` — whether the release announcement was shown for that version
+- `dc_release_notes_read:<version>` — whether the release notes were opened for that version
 
 History retention is configurable (30/60/90 days) in the settings modal. Clearing your browser data clears your games.
 
@@ -80,6 +83,9 @@ The PWA config registers an auto-updating service worker and a `standalone`, por
 ### Release Notes
 
 Open a game's Settings and choose **Release Notes** to see the locally bundled notes, including offline. A short announcement appears once per released version on each browser or device. Notes are maintained in `src/content/releaseNotes.ts`; draft entries are visible for review but do not trigger announcements.
+
+A yellow dot on the Settings gear marks unread notes for the current released version. It remains after the announcement disappears or Settings is opened, and clears when Release Notes is opened. Read status is saved separately on each browser or device.
+Whenever the announcement is shown, it also restores the unread dots, including when its saved announcement flag is removed for testing.
 
 Ask **“Write release notes”** to draft or revise notes for review. Before any deployment, check the notes against the changes being released, including relevant internal changes, and verify the version and date. Discuss missing, stale, unclear, draft, or unverifiable notes before deploying; deployment itself does not write them.
 

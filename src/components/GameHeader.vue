@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useFavoriteScorePadsStore } from '@/stores/favoriteScorePads'
 import type { FavoriteScorePadId } from '@/stores/favoriteScorePads'
+import { useReleaseNotesStore } from '@/stores/releaseNotes'
 
 defineProps<{
   title: string
@@ -13,6 +14,7 @@ defineEmits<{
 }>()
 
 const favoriteStore = useFavoriteScorePadsStore()
+const releaseNotesStore = useReleaseNotesStore()
 </script>
 
 <template>
@@ -43,8 +45,12 @@ const favoriteStore = useFavoriteScorePadsStore()
         @click="$emit('toggleSettings')"
         class="w-9 h-9 rounded-xl bg-slate-700/40 border border-slate-600/40 flex items-center justify-center text-slate-300 hover:text-white active:scale-95 transition-all"
         aria-label="Game Settings"
+        :aria-description="releaseNotesStore.hasUnreadNotes ? 'Unread release notes' : undefined"
       >
-        ⚙️
+        <span aria-hidden="true" class="relative inline-flex">
+          ⚙️
+          <span v-if="releaseNotesStore.hasUnreadNotes" data-unread-release-notes class="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-yellow-400 ring-1 ring-slate-900"></span>
+        </span>
       </button>
     </div>
   </header>

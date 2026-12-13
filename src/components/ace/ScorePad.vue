@@ -156,6 +156,48 @@ const rowsToRender = computed(() => {
   }
 })
 
+const totalsSort = ref<'original' | 'leaders' | 'opposite'>('original')
+// Capture order, not row data, so editing scores never moves an active input.
+const sortedRowKeys = ref<string[]>([])
+const totalsSortDirection = computed(() => {
+  if (totalsSort.value === 'original') return 'none'
+  const leadersAscending = config.value.winCondition === 'lowest_wins'
+  return (totalsSort.value === 'leaders' ? leadersAscending : !leadersAscending) ? 'ascending' : 'descending'
+})
+const totalsSortAction = computed(() => {
+  if (totalsSort.value === 'opposite') return 'Totals: restore original order'
+  const ascending = config.value.winCondition === 'lowest_wins'
+  const nextAscending = totalsSort.value === 'original' ? ascending : !ascending
+  return `Totals: sort ${nextAscending ? 'lowest to highest' : 'highest to lowest'}`
+})
+const tableRows = computed(() => {
+  if (totalsSort.value === 'original') return rowsToRender.value
+  const rowsByKey = new Map(rowsToRender.value.map(row => [row.key, row]))
+  return sortedRowKeys.value.flatMap(key => {
+    const row = rowsByKey.get(key)
+    return row ? [row] : []
+  })
+})
+const resetTotalsSort = () => {
+  totalsSort.value = 'original'
+  sortedRowKeys.value = []
+}
+const cycleTotalsSort = () => {
+  hidePlayerNameTooltip()
+  if (totalsSort.value === 'opposite') {
+    resetTotalsSort()
+    return
+  }
+  totalsSort.value = totalsSort.value === 'original' ? 'leaders' : 'opposite'
+  sortedRowKeys.value = [...rowsToRender.value]
+    .sort((first, second) => totalsSortDirection.value === 'ascending'
+      ? first.totalScore - second.totalScore
+      : second.totalScore - first.totalScore)
+    .map(row => row.key)
+}
+
+watch(() => players.value.map(player => `${player.seatIndex}:${player.assignedTeamId}`).join(','), resetTotalsSort)
+
 const standings = computed(() => {
   const entries = hasIndividualPlayers.value
     ? rowsToRender.value
@@ -321,6 +363,7 @@ const advanceToNextRound = async () => {
   const previousRound = currentRoundIndex.value
   const wasCompleted = sessionStore.isCompleted
   sessionStore.completeCurrentRound()
+  if (currentRoundIndex.value !== previousRound || (!wasCompleted && sessionStore.isCompleted)) resetTotalsSort()
   if (!wasCompleted && sessionStore.isCompleted) {
     showCompletedWinner()
   } else if (currentRoundIndex.value !== previousRound) {
@@ -477,8 +520,10 @@ const toggleQuickFillValue = () => {
                 </th>
 
                 <!-- Totals Placement Route A: Placed right next to player identifiers -->
-                <th v-if="settings.totalColumnPlacement === 'rightOfPlayers'" class="sticky-total-left p-3 text-center w-20 font-black text-amber-400 border-r border-slate-700/40">
-                  TOTAL
+                <th v-if="settings.totalColumnPlacement === 'rightOfPlayers'" :aria-sort="totalsSortDirection" class="sticky-total-left p-3 text-center w-20 font-black text-amber-400 border-r border-slate-700/40">
+                  <button type="button" :aria-label="totalsSortAction" class="totals-sort-button" @click="cycleTotalsSort">
+                    TOTALS <span aria-hidden="true">{{ totalsSortDirection === 'ascending' ? '↑' : totalsSortDirection === 'descending' ? '↓' : '↕' }}</span>
+                  </button>
                 </th>
 
                 <!-- Sequential Rounds Index Map Loop -->
@@ -495,14 +540,16 @@ const toggleQuickFillValue = () => {
                 </th>
 
                 <!-- Totals Placement Route B: Far Right Margin Edge -->
-                <th v-if="settings.totalColumnPlacement === 'end'" class="sticky-total-right p-3 text-center w-24 font-black text-amber-400">
-                  TOTAL
+                <th v-if="settings.totalColumnPlacement === 'end'" :aria-sort="totalsSortDirection" class="sticky-total-right p-3 text-center w-24 font-black text-amber-400">
+                  <button type="button" :aria-label="totalsSortAction" class="totals-sort-button" @click="cycleTotalsSort">
+                    TOTALS <span aria-hidden="true">{{ totalsSortDirection === 'ascending' ? '↑' : totalsSortDirection === 'descending' ? '↓' : '↕' }}</span>
+                  </button>
                 </th>
               </tr>
             </thead>
 
             <tbody class="divide-y divide-slate-700/40">
-              <tr v-for="row in rowsToRender" :key="row.key" class="border-b border-slate-700/40 h-14 bg-slate-800/40">
+              <tr v-for="row in tableRows" :key="row.key" class="border-b border-slate-700/40 h-14 bg-slate-800/40">
 
                                 <!-- Frozen Left Name/Team Value Cell Block -->
                 <td class="score-player-column sticky left-0 z-10 p-3 border-r border-slate-700/40 w-48 min-w-[192px] max-w-[192px]">
@@ -715,6 +762,25 @@ td.sticky, th.sticky {
   z-index: 20;
   display: table-cell !important;
   vertical-align: middle;
+}
+
+.totals-sort-button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 0.25rem;
+  width: 100%;
+  min-height: 44px;
+  font-size: 9px;
+  letter-spacing: normal;
+  cursor: pointer;
+}
+
+.totals-sort-button:focus-visible {
+  outline: 2px solid #2dd4bf;
+  outline-offset: 2px;
+  border-radius: 0.25rem;
 }
 
 /* Totals Position A: Frozen directly to the right margin edge of player names */

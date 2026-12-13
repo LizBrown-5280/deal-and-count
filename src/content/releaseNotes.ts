@@ -8,6 +8,33 @@ export interface ReleaseNote {
 // Drafts are visible for review but do not trigger the startup announcement.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '0.13.0',
+    date: null,
+    draft: true,
+    changes: [
+      {
+        title: 'Sort by totals',
+        description: 'In ACE and its presets, click Totals to show leaders first using your Winning Score setting. Click again to reverse the order, then once more to restore seating order. Names, round scores, and totals move together without changing seating or starting-player rotation.',
+      },
+      {
+        title: 'Steady score entry',
+        description: 'Sorted rows stay in place while you enter scores. Successfully advancing to the next round restores seating order before focusing the first score field; missing scores leave the current order unchanged.',
+      },
+      {
+        title: 'Consistent Totals labels',
+        description: 'ACE score sheets now use Totals in either column position, with matching Totals Column Placement wording in Settings.',
+      },
+      {
+        title: 'A clearer update announcement',
+        description: 'A bold, amber-accented What’s New announcement makes updates easier to spot. It stays for 10 seconds with a countdown, or you can close it early using the touch-friendly × button.',
+      },
+      {
+        title: 'Unread release-note reminders',
+        description: 'Yellow dots on the Settings gear and Release Notes link guide you to unread updates. They stay after the announcement closes and clear together when you open Release Notes. Your read status is remembered on each browser or device.',
+      },
+    ],
+  },
+  {
     version: '0.12.0',
     date: '2026-12-12',
     draft: false,

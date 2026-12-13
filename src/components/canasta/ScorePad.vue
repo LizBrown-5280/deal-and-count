@@ -9,6 +9,9 @@ import { scoreCanastaHand } from '@/services/canasta/scoring'
 import ConfirmationModal from '@/components/ConfirmationModal.vue'
 import FinalWinnerPanel from '@/components/FinalWinnerPanel.vue'
 import FinalLeaderBoard from '@/components/FinalLeaderBoard.vue'
+import { useReleaseNotesStore } from '@/stores/releaseNotes'
+
+const releaseNotesStore = useReleaseNotesStore()
 
 // Prop configuration to dictate which sheet variant view to paint
 const props = defineProps<{
@@ -150,8 +153,11 @@ const selectRound = (roundIndex: number) => {
           <button @click="emit('exit')" type="button" class="p-2 bg-slate-950 border border-slate-800/80 rounded-xl text-slate-400 hover:text-slate-200 transition-colors shadow cursor-pointer">
             🏠
           </button>
-          <button @click="emit('settings')" type="button" class="p-2 bg-slate-950 border border-slate-800/80 rounded-xl text-slate-400 hover:text-slate-200 transition-colors shadow cursor-pointer">
-            ⚙️
+          <button @click="emit('settings')" type="button" aria-label="Game Settings" :aria-description="releaseNotesStore.hasUnreadNotes ? 'Unread release notes' : undefined" class="p-2 bg-slate-950 border border-slate-800/80 rounded-xl text-slate-400 hover:text-slate-200 transition-colors shadow cursor-pointer">
+            <span aria-hidden="true" class="relative inline-flex">
+              ⚙️
+              <span v-if="releaseNotesStore.hasUnreadNotes" data-unread-release-notes class="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-yellow-400 ring-1 ring-slate-900"></span>
+            </span>
           </button>
         </div>
       </div>

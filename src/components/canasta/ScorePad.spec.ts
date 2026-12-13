@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import ScorePad from './ScorePad.vue'
 import ConfirmationModal from '@/components/ConfirmationModal.vue'
@@ -24,6 +25,7 @@ const mountScorePad = (weScore: number, themScore: number) => {
       handState: session.handState,
     },
     global: {
+      plugins: [createPinia()],
       stubs: {
         ConfirmationModal: true,
         FinalWinnerPanel: true,

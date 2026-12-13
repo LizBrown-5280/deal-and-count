@@ -133,6 +133,61 @@ test('totals stay beside players without covering round one at all screen sizes'
   }
 })
 
+test('Totals sorting is keyboard accessible and restores seating before focusing the next round', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/swipe?pad=swipe')
+  await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+  await page.getByPlaceholder('Player Name').nth(0).fill('Alex')
+  await page.getByPlaceholder('Player Name').nth(1).fill('Sam')
+  await page.getByRole('button', { name: /START SCORING/ }).click()
+  const rows = page.locator('tbody tr')
+  await rows.nth(0).locator('input').first().fill('5')
+  await rows.nth(1).locator('input').first().fill('-10')
+  const sortButton = page.getByRole('button', { name: /^Totals:/ })
+  await sortButton.focus()
+  await sortButton.press('Enter')
+  await expect(page.locator('th[aria-sort]')).toHaveAttribute('aria-sort', 'ascending')
+  await expect(rows.locator('.player-name-full')).toHaveText(['Sam', 'Alex'])
+  await expect(rows.nth(1).locator('[data-starter-control]')).toHaveAttribute('aria-label', /Alex starts/)
+
+  await rows.nth(1).locator('input').first().fill('')
+  await page.getByRole('button', { name: 'Next Round' }).click()
+  await expect(page.getByText('All scores must be entered')).toBeVisible()
+  await expect(rows.locator('.player-name-full')).toHaveText(['Sam', 'Alex'])
+  await expect(page.locator('th[aria-sort]')).toHaveAttribute('aria-sort', 'ascending')
+  await rows.nth(1).locator('input').first().fill('5')
+  await page.getByRole('button', { name: 'Next Round' }).click()
+  await expect(rows.locator('.player-name-full')).toHaveText(['Alex', 'Sam'])
+  await expect(page.locator('th[aria-sort]')).toHaveAttribute('aria-sort', 'none')
+  await expect(rows.nth(0).locator('input').nth(1)).toBeFocused()
+  await expect(rows.nth(1).locator('[data-starter-indicator]')).toHaveAttribute('aria-label', 'Sam starts this round')
+
+  await page.getByRole('button', { name: 'Game Settings' }).click()
+  await page.getByLabel('Right of Players').check()
+  await page.getByRole('button', { name: 'DONE' }).click()
+  for (const viewport of [{ width: 390, height: 844 }, { width: 700, height: 390 }, { width: 1280, height: 900 }]) {
+    await page.setViewportSize(viewport)
+    await sortButton.focus()
+    await sortButton.press('Space')
+    await expect(rows.locator('.player-name-full')).toHaveText(['Sam', 'Alex'])
+    const fits = await sortButton.evaluate(button => {
+      const bounds = button.getBoundingClientRect()
+      const header = button.closest('th')!.getBoundingClientRect()
+      return bounds.left >= header.left && bounds.right <= header.right && button.scrollWidth <= button.clientWidth
+    })
+    expect(fits).toBe(true)
+    await sortButton.press('Enter')
+    await expect(page.locator('th[aria-sort]')).toHaveAttribute('aria-sort', 'descending')
+    await sortButton.press('Enter')
+    await expect(rows.locator('.player-name-full')).toHaveText(['Alex', 'Sam'])
+  }
+  await sortButton.click()
+  await page.getByRole('button', { name: 'Pause Game' }).click()
+  await page.locator('.group').filter({ hasText: 'Paused' }).click()
+  await expect(page.locator('th[aria-sort]')).toHaveAttribute('aria-sort', 'none')
+  await expect(rows.locator('.player-name-full')).toHaveText(['Alex', 'Sam'])
+})
+
 test('starter selection locks after round one and the next player starts after deletion', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/swipe?pad=swipe')
