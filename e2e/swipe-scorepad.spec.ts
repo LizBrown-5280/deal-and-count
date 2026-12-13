@@ -69,8 +69,10 @@ test('score controls prioritize the next round on mobile and retain desktop orde
   const mobileNext = await next.boundingBox()
   const mobilePause = await back.boundingBox()
   const mobileCancel = await cancel.boundingBox()
-  expect(mobileNext!.y + mobileNext!.height).toBeLessThan(mobilePause!.y)
-  expect(mobilePause!.y + mobilePause!.height).toBeLessThan(mobileCancel!.y)
+  expect(mobileNext!.y).toBeCloseTo(mobilePause!.y)
+  expect(mobilePause!.y).toBeCloseTo(mobileCancel!.y)
+  expect(mobileNext!.x + mobileNext!.width).toBeLessThan(mobilePause!.x)
+  expect(mobilePause!.x + mobilePause!.width).toBeLessThan(mobileCancel!.x)
   await expect(page.locator('.score-footer-actions > button')).toHaveText([
     /Next Round/, 'Back to Setup', 'Cancel Game'
   ])
@@ -79,7 +81,8 @@ test('score controls prioritize the next round on mobile and retain desktop orde
   await page.locator('tbody tr').nth(1).locator('input[type="number"]').nth(0).fill('5')
   await next.click()
   const end = page.getByRole('button', { name: 'End Game' })
-  expect((await pause.boundingBox())!.y).toBeLessThan((await end.boundingBox())!.y)
+  expect((await pause.boundingBox())!.y).toBeCloseTo((await end.boundingBox())!.y)
+  expect((await pause.boundingBox())!.x).toBeLessThan((await end.boundingBox())!.x)
 
   await page.setViewportSize({ width: 1280, height: 900 })
   const desktopNext = await next.boundingBox()
@@ -89,6 +92,164 @@ test('score controls prioritize the next round on mobile and retain desktop orde
   expect(desktopPause!.y + desktopPause!.height / 2).toBeCloseTo(desktopNext!.y + desktopNext!.height / 2)
   expect(desktopEnd!.x + desktopEnd!.width).toBeLessThan(desktopPause!.x)
   expect(desktopPause!.x + desktopPause!.width).toBeLessThan(desktopNext!.x)
+})
+
+test('rows scroll beneath frozen headings while actions and validation stay visible', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/swipe?pad=swipe')
+  await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+  const names = page.getByPlaceholder('Player Name')
+  await names.nth(0).fill('Alex')
+  await names.nth(1).fill('Sam')
+  for (let index = 2; index < 8; index++) {
+    await page.getByRole('button', { name: '+ Add Player' }).click()
+    await names.nth(index).fill(`Player ${index + 1}`)
+  }
+  await page.getByRole('button', { name: /START SCORING/ }).click()
+  const scroller = page.locator('.score-scroller')
+  const next = page.getByRole('button', { name: 'Next Round' })
+  await next.click()
+  await expect(page.getByRole('alert')).toContainText('All scores must be entered')
+
+  for (const placement of ['Right of Players', 'At End']) {
+    await page.getByRole('button', { name: 'Game Settings' }).click()
+    await page.getByLabel(placement, { exact: true }).check()
+    await page.getByRole('button', { name: 'DONE' }).click()
+    for (const viewport of [
+      { width: 320, height: 568 }, { width: 390, height: 844 },
+      { width: 844, height: 390 }, { width: 768, height: 600 },
+      { width: 1280, height: 720 },
+    ]) {
+      await page.setViewportSize(viewport)
+      await scroller.evaluate(element => { element.scrollTop = 0; element.scrollLeft = 0 })
+      const footerBefore = await page.locator('.score-footer').boundingBox()
+      const firstRowBefore = await page.locator('tbody tr').first().boundingBox()
+      await scroller.evaluate(element => { element.scrollTop = 300; element.scrollLeft = 120 })
+      const geometry = await scroller.evaluate(element => {
+        const bounds = element.getBoundingClientRect()
+        const headers = [...element.querySelectorAll('th')].map(header => header.getBoundingClientRect().top)
+        const corner = element.querySelector('th')!.getBoundingClientRect()
+        const cornerOnTop = document.elementFromPoint(corner.left + 5, corner.top + 5)?.closest('th') === element.querySelector('th')
+        const headerHeight = corner.height
+        const footer = document.querySelector('.score-footer')!.getBoundingClientRect()
+        const actions = [...document.querySelectorAll('.score-footer-actions button')].map(button => {
+          const box = button.getBoundingClientRect()
+          return { top: box.top, bottom: box.bottom, left: box.left, right: box.right, height: box.height }
+        })
+        return {
+          top: bounds.top, bottom: bounds.bottom, headers, headerHeight, height: bounds.height,
+          cornerOnTop, footerTop: footer.top, footerBottom: footer.bottom,
+          scrollTop: element.scrollTop, actions,
+          pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+          viewportOverflow: document.querySelector('.ace-score-viewport')!.scrollHeight > window.innerHeight + 1,
+        }
+      })
+      expect(geometry.scrollTop, JSON.stringify(viewport)).toBeGreaterThan(0)
+      for (const top of geometry.headers) expect(top).toBeCloseTo(geometry.top, 0)
+      expect(geometry.cornerOnTop).toBe(true)
+      expect(geometry.height - geometry.headerHeight).toBeGreaterThanOrEqual(40)
+      expect((await page.locator('tbody tr').first().boundingBox())!.y).toBeLessThan(firstRowBefore!.y)
+      expect(geometry.footerTop).toBeCloseTo(footerBefore!.y)
+      expect(geometry.bottom).toBeLessThanOrEqual(geometry.footerTop)
+      expect(geometry.footerBottom).toBeLessThanOrEqual(viewport.height)
+      expect(geometry.pageOverflow).toBe(false)
+      expect(geometry.viewportOverflow).toBe(false)
+      for (const action of geometry.actions) {
+        expect(action.height).toBeGreaterThanOrEqual(44)
+        expect(action.left).toBeGreaterThanOrEqual(0)
+        expect(action.right).toBeLessThanOrEqual(viewport.width)
+        expect(action.bottom).toBeLessThanOrEqual(viewport.height)
+        expect(action.top).toBeCloseTo(geometry.actions[0]!.top)
+      }
+      await expect(page.getByRole('alert')).toBeInViewport()
+    }
+  }
+  await scroller.evaluate(element => { element.scrollTop = element.scrollHeight })
+  await expect(page.getByRole('button', { name: '+ Add Player' })).toBeInViewport()
+  const rows = page.locator('tbody tr')
+  for (let index = 0; index < 8; index++) {
+    await rows.nth(index).locator('input').first().fill(index === 0 ? '-10' : '5')
+  }
+  await next.click()
+  const input = rows.first().locator('input').nth(1)
+  await expect(input).toBeFocused()
+  await expect(input).toHaveCSS('outline-style', 'solid')
+  await expect.poll(() => input.evaluate(element => {
+    const bounds = element.getBoundingClientRect()
+    const header = element.closest('table')!.querySelector('th')!.getBoundingClientRect()
+    const scrollerBounds = element.closest('.score-scroller')!.getBoundingClientRect()
+    return bounds.top >= header.bottom && bounds.bottom <= scrollerBounds.bottom
+  })).toBe(true)
+})
+
+test('wide scorepads fit all Swipe rounds with readable text and a bounded maximum width', async ({ page }) => {
+  await page.goto('/swipe?pad=swipe')
+  await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+  await page.getByPlaceholder('Player Name').nth(0).fill('Alex')
+  await page.getByPlaceholder('Player Name').nth(1).fill('Sam')
+  await page.getByRole('button', { name: /START SCORING/ }).click()
+
+  for (const placement of ['Right of Players', 'At End']) {
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    await page.getByRole('button', { name: 'Game Settings' }).click()
+    await page.getByLabel(placement, { exact: true }).check()
+    await page.getByRole('button', { name: 'DONE' }).click()
+    for (const width of [767, 768, 1023, 1024, 1279, 1280, 1440, 2560]) {
+      await page.setViewportSize({ width, height: 1000 })
+      const sizing = await page.locator('.score-scroller').evaluate(element => {
+        const input = element.querySelector('input')!
+        const name = element.querySelector('.player-name-full')!
+        const main = document.querySelector('.score-board-main')!.getBoundingClientRect()
+        return {
+          clientWidth: element.clientWidth, scrollWidth: element.scrollWidth,
+          inputSize: getComputedStyle(input).fontSize, nameSize: getComputedStyle(name).fontSize,
+          mainWidth: main.width, mainLeft: main.left,
+        }
+      })
+      expect(sizing.inputSize).toBe(width >= 1280 ? '16px' : '14px')
+      expect(sizing.nameSize).toBe(width >= 1280 ? '16px' : '14px')
+      if (width >= 1280) expect(sizing.scrollWidth).toBeLessThanOrEqual(sizing.clientWidth)
+      expect(sizing.mainWidth).toBe(Math.min(width, 1600))
+      expect(sizing.mainLeft).toBeCloseTo((width - sizing.mainWidth) / 2)
+    }
+    await page.setViewportSize({ width: 1280, height: 400 })
+    await expect(page.locator('tbody input').first()).toHaveCSS('font-size', '16px')
+  }
+})
+
+test('extra ACE rounds and enlarged text scroll without shrinking or losing actions', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/ace?pad=adaptive')
+  await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+  await page.getByLabel('Rounds', { exact: true }).fill('24')
+  await page.getByPlaceholder('Player Name').nth(0).fill('Alex')
+  await page.getByPlaceholder('Player Name').nth(1).fill('Sam')
+  await page.getByRole('button', { name: /START SCORING/ }).click()
+  await expect(page.locator('thead .score-round-column')).toHaveCount(24)
+  const scroller = page.locator('.score-scroller')
+  expect(await scroller.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
+
+  // Check enlarged text and the reduced CSS viewport of 200% browser zoom separately.
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 640, height: 450 }]) {
+    await page.evaluate(width => {
+      document.documentElement.style.fontSize = width === 1280 ? '200%' : ''
+    }, viewport.width)
+    await page.setViewportSize(viewport)
+    await scroller.evaluate(element => { element.scrollLeft = element.scrollWidth })
+    await expect.poll(() => scroller.evaluate(element => element.scrollLeft > 0)).toBe(true)
+    const actions = page.locator('.score-footer-actions button')
+    for (const button of await actions.all()) {
+      await expect(button).toBeInViewport()
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  }
+  await page.keyboard.press('Tab')
+  await page.getByRole('button', { name: 'Next Round' }).focus()
+  await expect(page.getByRole('button', { name: 'Next Round' })).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('alert')).toContainText('All scores must be entered')
+  await expect(page.getByRole('alert')).toBeInViewport()
 })
 
 test('totals stay beside players without covering round one at all screen sizes', async ({ page }) => {

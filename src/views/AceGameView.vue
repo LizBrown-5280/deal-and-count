@@ -146,7 +146,7 @@ const handleExitToMainMenu = () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-900 text-slate-100 flex flex-col antialiased select-none">
+  <div :class="{ 'ace-score-viewport': currentStep === 'scorepad' }" class="min-h-screen bg-slate-900 text-slate-100 flex flex-col antialiased select-none">
     <ConfirmationModal
       :model-value="Boolean(displayedNotice)"
       title="Something went wrong"
@@ -203,7 +203,7 @@ const handleExitToMainMenu = () => {
     </div>
 
     <!-- STEP 3: Hot Live High-Contrast Point Scoring Grid Ledger -->
-    <div v-if="currentStep === 'scorepad'" class="flex-1 flex flex-col w-full">
+    <div v-if="currentStep === 'scorepad'" class="min-h-0 flex-1 flex flex-col w-full">
       <AceScorePad
         :read-only="sessionStore.isCompleted"
         @quit="handleQuitSession"
@@ -225,6 +225,17 @@ const handleExitToMainMenu = () => {
 </template>
 
 <style scoped>
+.ace-score-viewport {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: auto;
+}
+
+.ace-score-viewport > header {
+  flex-shrink: 0;
+}
+
 /* Clear default phone touch delay styling highlights natively */
 div {
   -webkit-tap-highlight-color: transparent;

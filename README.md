@@ -52,6 +52,8 @@ Before advancing from the first round, use **Back to Setup** to update the game.
 
 In ACE and its presets, click **Totals** to sort entire score rows: leaders first using Winning Score, then the opposite direction, then original seating/team order. Rows stay steady while scores change. Successfully advancing to the next round or changing the seating/team roster restores original order; sorting never changes seating or starting-player rotation.
 
+ACE scorepad actions stay at the bottom while player rows scroll, with frozen column headings and player/totals columns. Phone actions share one horizontal row. Tablet and desktop tables use available width up to 1600px; names and score inputs increase from 14px to 16px at 1280px, where all 12 Swipe rounds fit at default zoom. Smaller screens, additional ACE rounds, and enlarged text can scroll horizontally instead of squeezing scores smaller. Browser zoom remains available.
+
 When adding a player to an individual game after the first round, you can fill their previous scores with the rounded average of the existing players' current totals. That total is spread across previous rounds; the current round remains blank.
 
 ACE and Swipe allow drop-ins by default. Clear **Allow Drop-Ins** in setup to hide Add Player on the scorepad. For alternating-seat teams, choose the new player's team and seat; the seating may no longer alternate. In shared-score games, a drop-in joins the team roster without changing team scores.

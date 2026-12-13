@@ -43,6 +43,7 @@ const hasIndividualPlayers = computed(() =>
 const playerNameTooltip = ref<{ name: string; left: number; top: number; above: boolean } | null>(null)
 const roundHeaderElements = new Map<number, HTMLElement>()
 const scoreTable = ref<HTMLTableElement | null>(null)
+const scoreScroller = ref<HTMLDivElement | null>(null)
 
 const hidePlayerNameTooltip = () => { playerNameTooltip.value = null }
 
@@ -368,6 +369,7 @@ const advanceToNextRound = async () => {
     showCompletedWinner()
   } else if (currentRoundIndex.value !== previousRound) {
     await nextTick()
+    if (scoreScroller.value) scoreScroller.value.scrollTop = 0
     scoreTable.value?.querySelector<HTMLInputElement>(`tbody tr:first-child input[data-round="${currentRoundIndex.value}"]`)?.focus({ preventScroll: true })
   }
 }
@@ -408,7 +410,7 @@ const toggleQuickFillValue = () => {
 </script>
 
 <template>
-  <div class="flex-1 flex flex-col justify-between select-none">
+  <div class="score-pad flex-1 flex flex-col select-none" :class="{ 'score-pad-grid': !isLeaderBoardVisible, 'score-totals-end': settings.totalColumnPlacement === 'end' }">
     <Teleport to="body">
       <div
         v-if="playerNameTooltip"
@@ -508,10 +510,10 @@ const toggleQuickFillValue = () => {
       </section>
 
       <!-- Dynamic Score Board Grid Wrapper -->
-      <main class="score-board-main w-full max-w-4xl mx-auto p-4 flex flex-col justify-between flex-1">
-      <div class="w-full bg-slate-800/90 border border-slate-700/60 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-        <div class="overflow-x-auto w-full relative">
-          <table ref="scoreTable" class="score-table w-full text-left border-collapse table-fixed min-w-[600px]">
+      <main class="score-board-main w-full mx-auto p-4 flex flex-col flex-1">
+      <div class="score-board-card w-full bg-slate-800/90 border border-slate-700/60 rounded-2xl shadow-2xl flex flex-col flex-1">
+        <div ref="scoreScroller" class="score-scroller overflow-x-auto w-full relative" tabindex="0" role="region" aria-label="Scores by player and round">
+          <table ref="scoreTable" :style="{ '--score-round-count': config.totalRounds }" class="score-table w-full text-left border-collapse table-fixed">
             <thead>
               <tr class="bg-slate-900/60 border-b border-slate-700/60 text-[10px] font-black tracking-widest text-slate-400 uppercase">
                 <!-- Frozen Left Name Header Column -->
@@ -533,7 +535,7 @@ const toggleQuickFillValue = () => {
                   :ref="element => setRoundHeaderRef(element, r.roundNumber)"
                   :class="[
                     'score-round-column p-3 text-center border-r border-slate-700/30 w-16 text-xs font-black select-none',
-                    currentRoundIndex === r.roundNumber ? 'bg-teal-950 text-teal-400' : 'opacity-40'
+                    currentRoundIndex === r.roundNumber ? 'bg-teal-950 text-teal-400' : 'text-slate-400'
                   ]"
                 >
                   R{{ r.roundNumber }}
@@ -652,9 +654,8 @@ const toggleQuickFillValue = () => {
               </tr>
             </tbody>
           </table>
-        </div>
 
-        <div v-if="canAddLatePlayer" class="border-t border-slate-700/50 bg-slate-900/30 pl-1">
+        <div v-if="canAddLatePlayer" class="score-add-player border-t border-slate-700/50 bg-slate-900/30 pl-1">
           <button
             type="button"
             class="my-[3px] min-h-11 rounded-lg px-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 transition-colors hover:bg-slate-700/50 hover:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-400"
@@ -663,9 +664,10 @@ const toggleQuickFillValue = () => {
             + Add Player
           </button>
         </div>
+        </div>
 
          <!-- Dynamic Error Validation Feedback Banner Panel -->
-        <div v-if="activeErrors.length > 0" class="bg-rose-950/40 border-t border-rose-500/20 px-4 py-3 space-y-1 animate-fade-in">
+        <div v-if="activeErrors.length > 0" role="alert" class="score-errors bg-rose-950/40 border-t border-rose-500/20 px-4 py-3 space-y-1 animate-fade-in">
           <div v-for="err in activeErrors" :key="err" class="flex items-center space-x-2 text-rose-400 text-xs font-black uppercase tracking-wide">
             <span>⚠️</span>
             <span>{{ err }}</span>
@@ -736,6 +738,128 @@ const toggleQuickFillValue = () => {
 </template>
 
 <style scoped>
+.score-pad {
+  --score-player-width: 12rem;
+  --score-total-width: 5rem;
+  --score-round-width: 4rem;
+}
+
+.score-totals-end {
+  --score-total-width: 6rem;
+}
+
+.score-pad-grid,
+.score-board-main,
+.score-board-card {
+  min-height: 0;
+}
+
+.score-board-main {
+  max-width: 100rem;
+}
+
+.score-scroller {
+  flex: 1;
+  min-height: 3.5rem;
+  overflow: auto;
+  border-radius: 1rem 1rem 0 0;
+  scroll-padding-top: 5rem;
+  scroll-padding-left: var(--score-player-width);
+}
+
+.score-pad:not(.score-totals-end) .score-scroller {
+  scroll-padding-left: calc(var(--score-player-width) + var(--score-total-width));
+}
+
+.score-totals-end .score-scroller {
+  scroll-padding-right: var(--score-total-width);
+}
+
+.score-scroller:focus-visible {
+  outline: 2px solid #2dd4bf;
+  outline-offset: -2px;
+}
+
+.score-table input:focus-visible {
+  outline: 2px solid #2dd4bf;
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+.score-table {
+  min-width: max(600px, calc(var(--score-player-width) + var(--score-total-width) + var(--score-round-width) * var(--score-round-count)));
+}
+
+.score-player-column {
+  width: var(--score-player-width) !important;
+  min-width: var(--score-player-width) !important;
+  max-width: var(--score-player-width) !important;
+}
+
+.score-round-column {
+  width: var(--score-round-width);
+}
+
+.score-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background-color: #1e293b;
+}
+
+.score-table thead th.bg-teal-950 {
+  background-color: #022f2e;
+}
+
+.score-table thead th.score-player-column,
+.score-table thead th.sticky-total-left,
+.score-table thead th.sticky-total-right {
+  z-index: 35 !important;
+}
+
+.score-add-player {
+  position: sticky;
+  left: 0;
+  width: var(--score-player-width);
+}
+
+.score-quickfill {
+  flex-shrink: 0;
+  max-height: 25%;
+  overflow-y: auto;
+}
+
+.score-footer,
+.score-errors {
+  flex-shrink: 0;
+}
+
+.score-footer {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  border-radius: 0 0 1rem 1rem;
+}
+
+.score-footer button {
+  min-height: 44px;
+  transition-property: color, background-color, border-color, box-shadow, transform;
+}
+
+.score-footer button:focus-visible {
+  outline: 2px solid #2dd4bf;
+  outline-offset: 2px;
+}
+
+@media (min-width: 1280px) {
+  .score-pad {
+    --score-round-width: 4.75rem;
+  }
+
+  .player-name-full,
+  .score-table input[type='number'] {
+    font-size: 1rem;
+  }
+}
+
 .player-name-tooltip {
   max-width: min(20rem, calc(100vw - 1rem));
   overflow-wrap: anywhere;
@@ -786,13 +910,13 @@ td.sticky, th.sticky {
 /* Totals Position A: Frozen directly to the right margin edge of player names */
 .sticky-total-left {
   position: sticky !important;
-  left: calc(12rem - 1px) !important; /* Overlap the player-column border to avoid a scroll seam */
+  left: calc(var(--score-player-width) - 1px) !important; /* Overlap the player-column border to avoid a scroll seam */
   z-index: 25 !important;
   background-color: #1e293b !important;
   box-shadow: 2px 0 5px rgba(0, 0, 0, 0.3);
-  width: 5rem !important;
-  min-width: 5rem !important;
-  max-width: 5rem !important;
+  width: var(--score-total-width) !important;
+  min-width: var(--score-total-width) !important;
+  max-width: var(--score-total-width) !important;
 }
 
 /* Totals Position B: Frozen to the absolute far right edge of the table margin */
@@ -802,6 +926,9 @@ td.sticky, th.sticky {
   z-index: 20 !important;
   background-color: #1e293b !important;
   box-shadow: -2px 0 5px rgba(0, 0, 0, 0.3);
+  width: var(--score-total-width) !important;
+  min-width: var(--score-total-width) !important;
+  max-width: var(--score-total-width) !important;
 }
 
 /* Clean standard phone hardware up and down spin buttons from blocking inputs */
@@ -815,9 +942,20 @@ input[type=number] {
   -moz-appearance: textfield;
 }
 
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 1279px) {
+  .score-pad {
+    --score-player-width: 8rem;
+    --score-total-width: 3.5rem;
+    --score-round-width: 2.75rem;
+  }
+
+  .score-totals-end {
+    --score-total-width: 3.75rem;
+  }
+
   .score-quickfill {
     padding: 0.35rem 0.75rem;
+    max-height: 18%;
   }
 
   .score-quickfill > div > div:first-child {
@@ -832,16 +970,6 @@ input[type=number] {
     padding: 0.5rem;
   }
 
-  .score-table {
-    min-width: 0;
-  }
-
-  .score-player-column {
-    width: 8rem !important;
-    min-width: 8rem !important;
-    max-width: 8rem !important;
-  }
-
   .score-round-column {
     width: 2.75rem !important;
     min-width: 2.75rem !important;
@@ -854,17 +982,10 @@ input[type=number] {
   }
 
   .sticky-total-left {
-    left: calc(8rem - 1px) !important;
-    width: 3.5rem !important;
-    min-width: 3.5rem !important;
-    max-width: 3.5rem !important;
     padding: 0.25rem !important;
   }
 
   .sticky-total-right {
-    width: 3.75rem !important;
-    min-width: 3.75rem !important;
-    max-width: 3.75rem !important;
     padding: 0.25rem !important;
   }
 
@@ -874,14 +995,8 @@ input[type=number] {
 }
 
 @media (max-width: 767px) {
-  .score-player-column {
-    width: 6rem !important;
-    min-width: 6rem !important;
-    max-width: 6rem !important;
-  }
-
-  .sticky-total-left {
-    left: calc(6rem - 1px) !important;
+  .score-pad {
+    --score-player-width: 6rem;
   }
 }
 
@@ -893,15 +1008,23 @@ input[type=number] {
 
   .score-footer > p,
   .score-footer-actions,
-  .score-footer-actions > button,
   .score-footer > button {
     width: 100%;
   }
 
   .score-footer-actions {
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: nowrap;
     align-items: stretch;
-    margin-top: 2rem;
+  }
+
+  .score-footer-actions > button {
+    flex: 1;
+    min-width: 0;
+    padding-left: 0.375rem;
+    padding-right: 0.375rem;
+    overflow-wrap: anywhere;
+    letter-spacing: normal;
   }
 }
 </style>

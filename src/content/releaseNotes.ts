@@ -13,6 +13,18 @@ export const releaseNotes: ReleaseNote[] = [
     draft: true,
     changes: [
       {
+        title: 'Score controls stay in reach',
+        description: 'In ACE and its presets, player rows scroll while the bottom action bar and column headings stay visible. Phone action buttons now share one horizontal row, keeping Next Round and the other actions together.',
+      },
+      {
+        title: 'More room on larger screens',
+        description: 'Score tables use more of the available tablet and desktop width. At widths of 1280px and up, player names and score fields use 16px text, with room for all 12 Swipe rounds at normal zoom. Smaller screens and ACE games with more rounds can still scroll horizontally.',
+      },
+      {
+        title: 'Readability and easier navigation',
+        description: 'Touch-friendly action buttons and clearer keyboard focus make scoring easier to navigate. Enlarged text can scroll rather than being squeezed to fit. Advancing a round brings the first player back into view and focuses their next score field.',
+      },
+      {
         title: 'Sort by totals',
         description: 'In ACE and its presets, click Totals to show leaders first using your Winning Score setting. Click again to reverse the order, then once more to restore seating order. Names, round scores, and totals move together without changing seating or starting-player rotation.',
       },
