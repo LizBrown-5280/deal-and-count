@@ -179,7 +179,7 @@ test('starter selection locks after round one and the next player starts after d
   await page.getByRole('button', { name: 'Update player Taylor' }).click()
   await page.getByRole('dialog', { name: 'Player update' }).getByRole('button', { name: 'Delete Player' }).click()
   await page.getByRole('dialog', { name: 'Delete this player?' }).getByRole('button', { name: 'Delete Player' }).click()
-  await expect(page.getByRole('status')).toContainText('Alex now starts this round.')
+  await expect(page.getByRole('status').filter({ hasText: 'Alex now starts this round.' })).toBeVisible()
   await expect(indicator).toHaveAttribute('aria-label', 'Alex starts this round')
   await page.getByRole('button', { name: 'Pause Game' }).click()
   await page.locator('.group').filter({ hasText: 'Paused' }).click()

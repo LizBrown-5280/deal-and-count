@@ -9,8 +9,8 @@ export interface ReleaseNote {
 export const releaseNotes: ReleaseNote[] = [
   {
     version: '0.12.0',
-    date: null,
-    draft: true,
+    date: '2026-12-12',
+    draft: false,
     changes: [
       {
         title: 'Manage players',
