@@ -170,6 +170,41 @@ describe('AceScorePad end-game workflows', () => {
     expect(wrapper.find('[data-starter-control]').exists()).toBe(false)
     expect(() => store.setFirstStarter(2)).toThrow('The starting player cannot be changed')
     expect(wrapper.text()).toContain('Alex')
+    expect(wrapper.findAll('button').some(button => button.text() === '+ Add Player')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('hides Add Player when drop-ins are off and retains legacy behavior when unset', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useGameSessionStore()
+    store.initializeSession({ ...config, allowDropIns: false }, ['Alex', 'Sam'])
+    const wrapper = mountScorePad(pinia)
+    expect(wrapper.findAll('button').some(button => button.text() === '+ Add Player')).toBe(false)
+    store.config.allowDropIns = true
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('button').some(button => button.text() === '+ Add Player')).toBe(true)
+    delete store.config.allowDropIns
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('button').some(button => button.text() === '+ Add Player')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it.each([
+    { reportingMode: 'individual_inputs', groupingStyle: 'alternating_seats' },
+    { reportingMode: 'individual_inputs', groupingStyle: 'block_seats' },
+    { reportingMode: 'shared_team_input', groupingStyle: 'alternating_seats' },
+  ] as const)('hides Add Player in team mode when drop-ins are off: $reportingMode, $groupingStyle', teamMode => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useGameSessionStore()
+    store.initializeSession(
+      { ...config, ...teamMode, mode: 'adaptive', totalGroups: 2, allowDropIns: false },
+      ['Alex', 'Sam'],
+      [{ name: 'Team 1', players: ['Alex'] }, { name: 'Team 2', players: ['Sam'] }]
+    )
+    const wrapper = mountScorePad(pinia)
+    expect(wrapper.findAll('button').some(button => button.text() === '+ Add Player')).toBe(false)
     wrapper.unmount()
   })
 

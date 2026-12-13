@@ -1,5 +1,25 @@
 import { expect, test } from '@playwright/test'
 
+test('block-seated teams can be renamed during setup', async ({ page }) => {
+  await page.goto('/ace?pad=adaptive')
+  await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+  await page.getByRole('button', { name: 'TEAM SCORING' }).click()
+  await page.getByRole('button', { name: 'SITTING TOGETHER (BLOCK)' }).click()
+  await page.getByRole('button', { name: 'Edit Team 1 name' }).click()
+  await page.getByRole('textbox', { name: 'Team name for Team 1' }).fill('Fire')
+  await page.getByRole('button', { name: 'Save name for Team 1' }).click()
+  await page.getByPlaceholder('Player Name').nth(0).fill('Alex')
+  await page.getByPlaceholder('Player Name').nth(2).fill('Sam')
+  await page.getByRole('button', { name: /START SCORING/ }).click()
+  await page.locator('tbody tr').nth(0).locator('input[type="number"]').first().fill('7')
+  await page.locator('tbody tr').nth(1).locator('input[type="number"]').first().fill('3')
+  await page.getByRole('button', { name: 'Next Round' }).click()
+  await expect(page.locator('tbody tr').first().locator('input[type="number"]').nth(1)).toBeFocused()
+  await page.getByRole('button', { name: 'End Game' }).click()
+  await page.getByRole('dialog', { name: 'End this score page?' }).getByRole('button', { name: 'End Game' }).click()
+  await expect(page.locator('.animate-marquee-roll h3')).toHaveText(['Team: Fire', 'Team 2'])
+})
+
 test('default and custom team names use consistent scorepad and marquee labels', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ace?pad=adaptive')
@@ -22,6 +42,7 @@ test('default and custom team names use consistent scorepad and marquee labels',
   await rows.nth(0).locator('input[type="number"]').first().fill('7')
   await rows.nth(1).locator('input[type="number"]').first().fill('3')
   await page.getByRole('button', { name: 'Next Round' }).click()
+  await expect(rows.nth(0).locator('input[type="number"]').nth(1)).toBeFocused()
   await page.getByRole('button', { name: 'End Game' }).click()
   await page.getByRole('dialog', { name: 'End this score page?' }).getByRole('button', { name: 'End Game' }).click()
   const marqueeNames = page.locator('.animate-marquee-roll h3')

@@ -14,7 +14,7 @@ export const releaseNotes: ReleaseNote[] = [
     changes: [
       {
         title: 'Manage players',
-        description: 'On individual score pages, tap a player’s name to edit it, move them, or remove them and their scores. Hover over a name to see it in full.',
+        description: 'On individual score pages, tap a player’s name to edit, move, or remove them and their scores. Hover over or focus a shortened name to see it in full.',
       },
       {
         title: 'Choose the starting player',
@@ -25,16 +25,28 @@ export const releaseNotes: ReleaseNote[] = [
         description: 'When adding a player after the first round, fill their earlier scores using the rounded average of current player totals.',
       },
       {
+        title: 'Allow drop-ins',
+        description: 'ACE and Swipe allow drop-ins by default, including in team games. Turn off Allow Drop-Ins in setup to hide the Add Player button beneath the player column.',
+      },
+      {
         title: 'Name your teams',
-        description: 'In ACE single-team-input games, use the pencil to give each team a custom name. Team wording and labels are clearer throughout setup and scoring.',
+        description: 'In ACE team games with single team input or individually scored teams sitting together, use the pencil to give each team a custom name. Team wording and labels are clearer throughout setup and scoring.',
+      },
+      {
+        title: 'Back to Setup',
+        description: 'Before advancing past round 1, return to setup with your game details filled in. Confirm before clearing any entered scores. In Canasta, selecting a later round locks setup; older saved games may remain locked to protect scores.',
       },
       {
         title: 'Team results',
         description: 'Final team results show members beneath their team names and rank teams by total score, including in Canasta. Some older shared-score games may not have saved member names.',
       },
       {
-        title: 'Next Round on mobile',
-        description: 'The Next Round button now appears above the other score-page actions on smaller screens.',
+        title: 'Score-page improvements',
+        description: 'On smaller screens, Next Round appears above the other actions, and totals placed beside players stay aligned. After advancing, focus moves to the first score field in the new round.',
+      },
+      {
+        title: 'Organized game list',
+        description: 'Resumable games and historic games now appear in separate sections. A one-point score is labeled pt instead of pts.',
       },
       {
         title: 'Release notes',

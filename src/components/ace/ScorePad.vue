@@ -13,6 +13,7 @@ import StartingPlayerModal from '@/components/ace/StartingPlayerModal.vue'
 const emit = defineEmits<{
   (e: 'quit'): void
   (e: 'finish'): void
+  (e: 'back-to-setup'): void
 }>()
 
 const props = defineProps<{
@@ -41,12 +42,20 @@ const hasIndividualPlayers = computed(() =>
 )
 const playerNameTooltip = ref<{ name: string; left: number; top: number; above: boolean } | null>(null)
 const roundHeaderElements = new Map<number, HTMLElement>()
+const scoreTable = ref<HTMLTableElement | null>(null)
 
 const hidePlayerNameTooltip = () => { playerNameTooltip.value = null }
 
 const showPlayerNameTooltip = (event: Event, name: string) => {
   if (event.type === 'pointerenter' && (event as PointerEvent).pointerType !== 'mouse') return
   if (!(event.currentTarget instanceof HTMLElement)) return
+
+  const visibleName = [...event.currentTarget.querySelectorAll<HTMLElement>('.player-name-full, .player-name-compact, .quick-fill-name')]
+    .find(element => element.getClientRects().length > 0)
+  if (!visibleName || (visibleName.textContent?.trim() === name.trim() && visibleName.scrollWidth <= visibleName.clientWidth)) {
+    hidePlayerNameTooltip()
+    return
+  }
 
   const bounds = event.currentTarget.getBoundingClientRect()
   const maxWidth = Math.min(320, window.innerWidth - 16)
@@ -160,7 +169,7 @@ const standings = computed(() => {
         marqueeName: teamName ? `${teamNamePrefix(teamId, teamName)}${teamName}` : `Team ${teamId}`,
         totalScore: teamTotals.value[teamId] ?? 0,
         members: sharedScore
-          ? [...(firstPlayer?.teamMembers ?? []), ...teamPlayers.slice(1).map(player => player.playerName)]
+          ? [...(firstPlayer?.teamMembers ?? []), ...(firstPlayer?.teamMembersIncomplete ? ['Earlier members not recorded'] : []), ...teamPlayers.slice(1).map(player => player.playerName)]
           : teamPlayers.map(player => player.playerName),
       }
     })
@@ -176,13 +185,11 @@ const leaderboardEntries = computed(() => standings.value.map(entry => {
   return { ...rest, displayName: marqueeName }
 }))
 
-const canAddLatePlayer = computed(() => !props.readOnly && (
-  config.value.groupingStyle !== 'alternating_seats'
-))
+const canAddLatePlayer = computed(() => !props.readOnly && config.value.allowDropIns !== false)
 
 const groupNames = computed(() => {
-  const groups = new Set(players.value.map(player => player.assignedTeamId))
-  return [...groups].sort((a, b) => a - b).map(groupId => `Team ${groupId}`)
+  const count = Math.max(config.value.totalGroups ?? 0, ...players.value.map(player => player.assignedTeamId))
+  return Array.from({ length: count }, (_, index) => `Team ${index + 1}`)
 })
 
 const handleAddLatePlayer = (payload: {
@@ -306,15 +313,19 @@ const validateCurrentRound = (): boolean => {
   return errors.length === 0
 }
 
-const advanceToNextRound = () => {
+const advanceToNextRound = async () => {
   if (!validateCurrentRound()) return
 
   activeErrors.value = []
 
+  const previousRound = currentRoundIndex.value
   const wasCompleted = sessionStore.isCompleted
   sessionStore.completeCurrentRound()
   if (!wasCompleted && sessionStore.isCompleted) {
     showCompletedWinner()
+  } else if (currentRoundIndex.value !== previousRound) {
+    await nextTick()
+    scoreTable.value?.querySelector<HTMLInputElement>(`tbody tr:first-child input[data-round="${currentRoundIndex.value}"]`)?.focus({ preventScroll: true })
   }
 }
 
@@ -368,7 +379,9 @@ const toggleQuickFillValue = () => {
     <AddLatePlayerModal
       v-model="isAddPlayerModalVisible"
       :players="players"
-      :is-group-mode="config.groupingStyle === 'block_seats' || config.reportingMode === 'shared_team_input'"
+      :is-group-mode="config.groupingStyle !== 'single_person_scoring' || config.reportingMode === 'shared_team_input'"
+      :allow-group-position="config.reportingMode === 'individual_inputs' && config.groupingStyle === 'alternating_seats'"
+      :shared-team-input="config.reportingMode === 'shared_team_input'"
       :group-names="groupNames"
       :previous-round-count="currentRoundIndex - 1"
       @add="handleAddLatePlayer"
@@ -445,7 +458,7 @@ const toggleQuickFillValue = () => {
             class="w-[100px] min-w-[100px] max-w-[100px] shrink-0 bg-slate-800 border border-slate-600/70 hover:border-teal-500 rounded-xl px-2 py-2 text-xs font-black text-slate-200 active:scale-95 transition-all shadow flex items-center space-x-1.5 cursor-pointer"
           >
             <span>👑</span>
-            <span class="truncate">{{ row.compactDisplayName }}</span>
+            <span class="quick-fill-name truncate">{{ row.compactDisplayName }}</span>
           </button>
         </div>
       </div>
@@ -455,7 +468,7 @@ const toggleQuickFillValue = () => {
       <main class="score-board-main w-full max-w-4xl mx-auto p-4 flex flex-col justify-between flex-1">
       <div class="w-full bg-slate-800/90 border border-slate-700/60 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
         <div class="overflow-x-auto w-full relative">
-          <table class="score-table w-full text-left border-collapse table-fixed min-w-[600px]">
+          <table ref="scoreTable" class="score-table w-full text-left border-collapse table-fixed min-w-[600px]">
             <thead>
               <tr class="bg-slate-900/60 border-b border-slate-700/60 text-[10px] font-black tracking-widest text-slate-400 uppercase">
                 <!-- Frozen Left Name Header Column -->
@@ -572,6 +585,7 @@ const toggleQuickFillValue = () => {
                     autocorrect="off"
                     autocapitalize="off"
                     spellcheck="false"
+                    :data-round="r.roundNumber"
                     :value="r.scores[row.key]"
                     @input="handleInputUpdate(r.roundNumber, row.key, $event)"
                     placeholder="—"
@@ -593,10 +607,10 @@ const toggleQuickFillValue = () => {
           </table>
         </div>
 
-        <div v-if="canAddLatePlayer" class="border-t border-slate-700/50 bg-slate-900/60 px-4 py-3 text-right">
+        <div v-if="canAddLatePlayer" class="border-t border-slate-700/50 bg-slate-900/30 pl-1">
           <button
             type="button"
-            class="rounded-xl border border-teal-500/40 bg-teal-950/40 px-4 py-2 text-xs font-black uppercase tracking-wider text-teal-300 transition-colors hover:border-teal-400 hover:bg-teal-900/60"
+            class="my-[3px] min-h-11 rounded-lg px-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 transition-colors hover:bg-slate-700/50 hover:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-400"
             @click="isAddPlayerModalVisible = true"
           >
             + Add Player
@@ -640,12 +654,11 @@ const toggleQuickFillValue = () => {
               See Final Scores
             </button>
             <button
-              v-if="!isLastRound"
               type="button"
-              @click="emit('quit')"
+              @click="completedRounds === 0 ? emit('back-to-setup') : emit('quit')"
               class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 shadow-lg transition-all hover:border-slate-500 hover:bg-slate-700 active:scale-95 cursor-pointer"
             >
-              Pause Game
+              {{ completedRounds === 0 ? 'Back to Setup' : 'Pause Game' }}
             </button>
             <button
               v-if="!isLastRound"
@@ -802,7 +815,7 @@ input[type=number] {
   }
 
   .sticky-total-left {
-    left: calc(8rem - 1px) !important;
+    left: calc(6rem - 1px) !important;
   }
 }
 

@@ -11,6 +11,7 @@ export interface SessionPanelEntry {
   gameMode: string
   status: string
   summary: string
+  isResumable: boolean
 }
 
 const props = withDefaults(defineProps<{
@@ -102,7 +103,7 @@ const storedSessions = computed(() => {
           const topPlayer = game.players?.find(player => player.seatIndex.toString() === topSeatIndex)
 
           if (topPlayer) {
-            summaryText = `${topPlayer.playerName} ${game.completedCleanly ? 'won' : 'leading'} • ${topScore} pts`
+            summaryText = `${topPlayer.playerName} ${game.completedCleanly ? 'won' : 'leading'} • ${topScore} ${Math.abs(topScore) === 1 ? 'pt' : 'pts'}`
           }
         }
       }
@@ -118,7 +119,8 @@ const storedSessions = computed(() => {
           startedAt: game.startedAt,
           status: game.status
         })],
-        summary: summaryText
+        summary: summaryText,
+        isResumable: !game.isCompleted
       }
     })
   } catch {
@@ -126,6 +128,11 @@ const storedSessions = computed(() => {
     return []
   }
 })
+
+const sessionGroups = computed(() => [
+  { title: 'Current Game(s)', sessions: storedSessions.value.filter(session => session.isResumable) },
+  { title: 'Historic Games', sessions: storedSessions.value.filter(session => !session.isResumable) },
+].filter(group => group.sessions.length > 0))
 
 
 </script>
@@ -155,39 +162,42 @@ const storedSessions = computed(() => {
       <!-- Divider line -->
       <div class="border-t border-slate-700/40 my-4"></div>
 
-      <!-- 2. Re-designed High-Contrast History Stack -->
-      <div class="space-y-3 max-h-[240px] overflow-y-auto pr-1">
-        <div
-          v-for="session in storedSessions"
-          :key="session.id"
-          @click="emit('loadSession', session.id)"
-          class="w-full bg-slate-900/50 border border-slate-700/40 rounded-xl p-3.5 flex items-center justify-between cursor-pointer hover:border-slate-500/60 active:scale-99 transition-all group"
-        >
-          <div class="flex-1 min-w-0 pr-3">
-            <div class="flex items-center space-x-2">
-              <span class="text-xs font-black text-slate-200">{{ session.date }}</span>
-              <span class="text-[9px] bg-slate-800 px-1.5 py-0.5 rounded font-bold text-slate-400 uppercase tracking-wider">
-                {{ session.gameMode }}
-              </span>
-            </div>
-            <p class="text-slate-400 text-xs mt-1 truncate font-medium">
-              {{ session.summary }}
-            </p>
-          </div>
-
-          <!-- Highlight statuses with Red Bold Caps for clear recognition -->
-          <div class="flex items-center space-x-2 flex-shrink-0">
-            <span
-              :class="[
-                'text-[10px] font-black tracking-wider uppercase',
-                session.status === 'In Progress' ? 'text-amber-400' : session.status === 'Paused' ? 'text-sky-400' : session.status === 'Completed' ? 'text-emerald-400' : session.status === 'Archived' ? 'text-slate-400' : 'text-rose-500 font-extrabold'
-              ]"
+      <div class="space-y-4">
+        <section v-for="group in sessionGroups" :key="group.title" class="rounded-xl border border-slate-400/70 p-3">
+          <h3 class="mb-3 text-xs font-black uppercase tracking-wider text-slate-300">{{ group.title }}</h3>
+          <div class="space-y-3 max-h-[240px] overflow-y-auto pr-1">
+            <div
+              v-for="session in group.sessions"
+              :key="session.id"
+              @click="emit('loadSession', session.id)"
+              class="w-full bg-slate-900/50 border border-slate-700/40 rounded-xl p-3.5 flex items-center justify-between cursor-pointer hover:border-slate-500/60 active:scale-99 transition-all group"
             >
-              {{ session.status }}
-            </span>
-            <span class="text-slate-600 group-hover:text-slate-400 text-xs transition-colors">➔</span>
+              <div class="flex-1 min-w-0 pr-3">
+                <div class="flex items-center space-x-2">
+                  <span class="text-xs font-black text-slate-200">{{ session.date }}</span>
+                  <span class="text-[9px] bg-slate-800 px-1.5 py-0.5 rounded font-bold text-slate-400 uppercase tracking-wider">
+                    {{ session.gameMode }}
+                  </span>
+                </div>
+                <p class="text-slate-400 text-xs mt-1 truncate font-medium">
+                  {{ session.summary }}
+                </p>
+              </div>
+
+              <div class="flex items-center space-x-2 flex-shrink-0">
+                <span
+                  :class="[
+                    'text-[10px] font-black tracking-wider uppercase',
+                    session.status === 'In Progress' ? 'text-amber-400' : session.status === 'Paused' ? 'text-sky-400' : session.status === 'Completed' ? 'text-emerald-400' : session.status === 'Archived' ? 'text-slate-400' : 'text-rose-500 font-extrabold'
+                  ]"
+                >
+                  {{ session.status }}
+                </span>
+                <span class="text-slate-600 group-hover:text-slate-400 text-xs transition-colors">➔</span>
+              </div>
+            </div>
           </div>
-        </div>
+        </section>
       </div>
     </div>
 

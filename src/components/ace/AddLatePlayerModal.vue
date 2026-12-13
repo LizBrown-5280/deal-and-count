@@ -12,6 +12,8 @@ const props = withDefaults(defineProps<{
   modelValue: boolean
   players: PlayerOption[]
   isGroupMode: boolean
+  allowGroupPosition?: boolean
+  sharedTeamInput?: boolean
   groupNames?: string[]
   previousRoundCount?: number
   mode?: 'add' | 'update' | 'view'
@@ -99,7 +101,7 @@ const submit = () => {
 
   emit('add', {
     playerName: trimmedName,
-    afterSeatIndex: props.isGroupMode || position.value === 'unchanged' ? null : position.value,
+    afterSeatIndex: (props.isGroupMode && !props.allowGroupPosition) || position.value === 'unchanged' ? null : position.value,
     joinCurrentRound: joinCurrentRound.value,
     previousScoreMode: props.isGroupMode ? 'blank' : previousScoreMode.value,
     groupIndex: props.isGroupMode ? groupIndex.value : null
@@ -149,7 +151,9 @@ const confirmDelete = (choice: 'confirm' | 'cancel') => {
           <button type="button" class="text-slate-400 hover:text-white" aria-label="Close player dialog" @click="close">✕</button>
         </div>
 
-        <p v-if="mode === 'add'" class="mt-3 text-xs leading-relaxed text-slate-400">The new row will appear on the scorepad. Any previous scores can be entered there after adding the player.</p>
+        <p v-if="mode === 'add'" class="mt-3 text-xs leading-relaxed text-slate-400">
+          {{ sharedTeamInput ? 'The player will be added to the team roster. Team scores will stay the same.' : 'The new row will appear on the scorepad. Any previous scores can be entered there after adding the player.' }}
+        </p>
         <p v-else class="mt-3 break-words text-sm font-bold text-slate-200">{{ selectedPlayer?.playerName }}</p>
 
         <div v-if="mode !== 'view'" class="mt-5 space-y-4">
@@ -158,7 +162,7 @@ const confirmDelete = (choice: 'confirm' | 'cancel') => {
             <input v-model="playerName" autofocus type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="playerName = capitalizeName(playerName)" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm font-bold text-white outline-none focus:border-teal-500" placeholder="Enter a name" @keyup.enter="submit" />
           </label>
 
-          <label v-if="!isGroupMode" class="block space-y-1.5">
+          <label v-if="!isGroupMode || (mode === 'add' && allowGroupPosition)" class="block space-y-1.5">
             <span class="text-xs font-black uppercase tracking-wider text-slate-400">{{ mode === 'add' ? 'Add after' : 'Move player' }}</span>
             <select v-model="position" autocomplete="off" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm font-bold text-white outline-none focus:border-teal-500">
               <option v-if="mode === 'update'" value="unchanged">Keep current position</option>
@@ -176,7 +180,7 @@ const confirmDelete = (choice: 'confirm' | 'cancel') => {
             </select>
           </label>
 
-          <label v-if="mode === 'add'" class="flex items-center justify-between gap-4 rounded-xl border border-slate-700 bg-slate-900/60 px-3 py-3 text-xs font-bold text-slate-200">
+          <label v-if="mode === 'add' && !sharedTeamInput" class="flex items-center justify-between gap-4 rounded-xl border border-slate-700 bg-slate-900/60 px-3 py-3 text-xs font-bold text-slate-200">
             <span>Playing this round?</span>
             <input v-model="joinCurrentRound" type="checkbox" autocomplete="off" class="h-4 w-4 accent-teal-500" />
           </label>

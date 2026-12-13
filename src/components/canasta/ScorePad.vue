@@ -21,6 +21,7 @@ const props = defineProps<{
   completed?: boolean
   handState?: ReturnType<typeof createEmptyCanastaSession>['handState']
   activeRound?: number
+  canReturnToSetup?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -28,6 +29,7 @@ const emit = defineEmits<{
   (e: 'settings'): void
   (e: 'finished'): void
   (e: 'complete'): void
+  (e: 'back-to-setup'): void
   (e: 'update:handState', value: ReturnType<typeof createEmptyCanastaSession>['handState']): void
   (e: 'update:activeRound', value: number): void
 }>()
@@ -254,7 +256,10 @@ const selectRound = (roundIndex: number) => {
       />
     </main>
 
-    <footer v-if="!props.readOnly" class="mt-6 w-full max-w-4xl flex justify-end">
+    <footer v-if="!props.readOnly" class="mt-6 w-full max-w-4xl flex flex-wrap justify-end gap-2">
+      <button type="button" class="rounded-xl border border-slate-600 bg-slate-800 px-5 py-3 text-xs font-black uppercase tracking-wider text-slate-200 shadow transition-colors hover:border-slate-500 hover:bg-slate-700" @click="props.canReturnToSetup ? emit('back-to-setup') : emit('exit')">
+        {{ props.canReturnToSetup ? 'Back to Setup' : 'Pause Game' }}
+      </button>
       <button type="button" class="rounded-xl border border-rose-500/50 bg-rose-950/40 px-5 py-3 text-xs font-black uppercase tracking-wider text-rose-300 shadow transition-colors hover:border-rose-400 hover:bg-rose-900/60" @click="isEndGameConfirmationVisible = true">
         End Game
       </button>

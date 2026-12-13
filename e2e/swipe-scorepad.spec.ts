@@ -11,18 +11,47 @@ test('Swipe setup, score entry, pause, and resume preserve scores', async ({ pag
 
   const firstPlayerScores = page.locator('tbody tr').nth(0).locator('input[type="number"]')
   const secondPlayerScores = page.locator('tbody tr').nth(1).locator('input[type="number"]')
+  const nextRound = page.getByRole('button', { name: 'Next Round' })
+  await nextRound.click()
+  await expect(page.getByText('All scores must be entered')).toBeVisible()
+  await expect(nextRound).toBeFocused()
   await firstPlayerScores.nth(0).fill('-10')
   await secondPlayerScores.nth(0).fill('5')
-  await page.getByRole('button', { name: 'Next Round' }).click()
+  await nextRound.click()
+  await expect(firstPlayerScores.nth(1)).toBeFocused()
   await page.getByRole('button', { name: 'Pause Game' }).click()
 
+  await expect(page.getByRole('heading', { name: 'Current Game(s)' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Historic Games' })).toHaveCount(0)
   const pausedSession = page.locator('.group').filter({ hasText: 'Paused' })
   await expect(pausedSession).toContainText('Alex')
   await pausedSession.click()
 
   await expect(page.getByText('Round 2 of 12')).toBeVisible()
+  await expect(firstPlayerScores.nth(1)).not.toBeFocused()
   await expect(firstPlayerScores.nth(0)).toHaveValue('-10')
   await expect(secondPlayerScores.nth(0)).toHaveValue('5')
+
+  await page.getByRole('button', { name: 'End Game' }).click()
+  await page.getByRole('dialog', { name: 'End this score page?' }).getByRole('button', { name: 'End Game' }).click()
+  await page.getByRole('button', { name: /CLOSE TALLY BOOK/ }).click()
+  await expect(page.getByRole('heading', { name: 'Historic Games' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Current Game(s)' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+  await page.getByPlaceholder('Player Name').nth(0).fill('Jamie')
+  await page.getByPlaceholder('Player Name').nth(1).fill('Taylor')
+  await page.getByRole('button', { name: /START SCORING/ }).click()
+  await firstPlayerScores.nth(0).fill('-10')
+  await secondPlayerScores.nth(0).fill('4')
+  await nextRound.click()
+  await page.getByRole('button', { name: 'Pause Game' }).click()
+  const currentGames = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Current Game(s)' }) })
+  const historicGames = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Historic Games' }) })
+  await expect(currentGames).toContainText('Jamie')
+  await expect(currentGames).not.toContainText('Alex')
+  await expect(historicGames).toContainText('Alex')
+  await expect(historicGames).not.toContainText('Jamie')
 })
 
 test('score controls prioritize the next round on mobile and retain desktop order', async ({ page }) => {
@@ -34,15 +63,16 @@ test('score controls prioritize the next round on mobile and retain desktop orde
   await page.getByRole('button', { name: /START SCORING/ }).click()
 
   const next = page.getByRole('button', { name: 'Next Round' })
+  const back = page.getByRole('button', { name: 'Back to Setup' })
   const pause = page.getByRole('button', { name: 'Pause Game' })
   const cancel = page.getByRole('button', { name: 'Cancel Game' })
   const mobileNext = await next.boundingBox()
-  const mobilePause = await pause.boundingBox()
+  const mobilePause = await back.boundingBox()
   const mobileCancel = await cancel.boundingBox()
   expect(mobileNext!.y + mobileNext!.height).toBeLessThan(mobilePause!.y)
   expect(mobilePause!.y + mobilePause!.height).toBeLessThan(mobileCancel!.y)
   await expect(page.locator('.score-footer-actions > button')).toHaveText([
-    /Next Round/, 'Pause Game', 'Cancel Game'
+    /Next Round/, 'Back to Setup', 'Cancel Game'
   ])
 
   await page.locator('tbody tr').nth(0).locator('input[type="number"]').nth(0).fill('-10')
@@ -59,6 +89,48 @@ test('score controls prioritize the next round on mobile and retain desktop orde
   expect(desktopPause!.y + desktopPause!.height / 2).toBeCloseTo(desktopNext!.y + desktopNext!.height / 2)
   expect(desktopEnd!.x + desktopEnd!.width).toBeLessThan(desktopPause!.x)
   expect(desktopPause!.x + desktopPause!.width).toBeLessThan(desktopNext!.x)
+})
+
+test('totals stay beside players without covering round one at all screen sizes', async ({ page }) => {
+  await page.goto('/swipe?pad=swipe')
+  await page.getByRole('button', { name: 'Game Settings' }).click()
+  await page.getByLabel('Right of Players').check()
+  await page.getByRole('button', { name: 'DONE' }).click()
+  await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+  await page.getByPlaceholder('Player Name').nth(0).fill('Alex')
+  await page.getByPlaceholder('Player Name').nth(1).fill('Sam')
+  await page.getByRole('button', { name: /START SCORING/ }).click()
+
+  const scroller = page.locator('.score-table').locator('..')
+  const table = page.locator('.score-table')
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 768, height: 1000 },
+    { width: 767, height: 1000 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+    { width: 700, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport)
+    for (const scrollLeft of [0, 240]) {
+      await scroller.evaluate((element, offset) => { element.scrollLeft = offset }, scrollLeft)
+      const positions = await table.evaluate(element => {
+        const rowBounds = [...element.querySelectorAll('tr')].map(row => {
+          const player = row.querySelector('.score-player-column')!.getBoundingClientRect()
+          const total = row.querySelector('.sticky-total-left')!.getBoundingClientRect()
+          const round = row.querySelector('.score-round-column')!.getBoundingClientRect()
+          return { playerRight: player.right, totalLeft: total.left, totalRight: total.right, roundLeft: round.left }
+        })
+        return rowBounds
+      })
+      for (const position of positions) {
+        expect(Math.abs(position.playerRight - position.totalLeft), JSON.stringify({ viewport, scrollLeft, position })).toBeLessThanOrEqual(1.5)
+        if (scrollLeft === 0) {
+          expect(position.roundLeft, JSON.stringify({ viewport, position })).toBeGreaterThanOrEqual(position.totalRight - 1.5)
+        }
+      }
+    }
+  }
 })
 
 test('starter selection locks after round one and the next player starts after deletion', async ({ page }) => {
@@ -183,15 +255,27 @@ test('player updates preserve scores, support first position, and confirm deleti
   await expect(rows.nth(1).locator('input').nth(0)).toHaveValue('-10')
 })
 
-test('full player names appear immediately on hover and keyboard focus', async ({ page }) => {
+test('full player names appear on hover and focus only when truncated', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/swipe?pad=swipe')
   await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
   await page.getByPlaceholder('Player Name').nth(0).fill('Alexandria Montgomery')
   await page.getByPlaceholder('Player Name').nth(1).fill('Sam')
+  await page.getByRole('button', { name: '+ Add Player' }).click()
+  await page.getByPlaceholder('Player Name').nth(2).fill('James')
   await page.getByRole('button', { name: /START SCORING/ }).click()
 
   const tooltip = page.locator('.player-name-tooltip')
+  const shortName = page.getByRole('button', { name: 'Update player Sam' })
+  const shortQuickFill = page.getByRole('button', { name: 'Choose Sam as winner' })
+  await shortQuickFill.hover()
+  await expect(tooltip).toHaveCount(0)
+  await shortName.hover()
+  await expect(tooltip).toHaveCount(0)
+  await shortName.focus()
+  await expect(tooltip).toHaveCount(0)
+  await shortName.blur()
+
   const quickFill = page.getByRole('button', { name: 'Choose Alexandria Montgomery as winner' })
   await quickFill.hover()
   await expect(tooltip).toBeVisible()
@@ -200,6 +284,7 @@ test('full player names appear immediately on hover and keyboard focus', async (
   await expect(tooltip).toHaveCount(0)
 
   const name = page.getByRole('button', { name: 'Update player Alexandria Montgomery' })
+  expect(await name.locator('.player-name-full').evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
   await name.hover()
   await expect(tooltip).toBeVisible()
   await expect(tooltip).toHaveText('Alexandria Montgomery')
@@ -215,6 +300,22 @@ test('full player names appear immediately on hover and keyboard focus', async (
   await expect(tooltip).toBeVisible()
   await expect(tooltip).toHaveText('Alexandria Montgomery')
   await name.blur()
+  await expect(tooltip).toHaveCount(0)
+
+  const james = page.getByRole('button', { name: 'Update player James' })
+  await james.hover()
+  await expect(tooltip).toHaveCount(0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const compact = james.locator('.player-name-compact')
+  await expect(compact).toHaveText('Jame...')
+  expect(await compact.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await james.hover()
+  await expect(tooltip).toHaveText('James')
+  await page.mouse.move(0, 0)
+  await expect(tooltip).toHaveCount(0)
+  await james.focus()
+  await expect(tooltip).toHaveText('James')
+  await james.blur()
   await expect(tooltip).toHaveCount(0)
 })
 
@@ -402,13 +503,22 @@ test('advancing rounds scrolls the active score column into view on mobile', asy
 
       await page.getByRole('button', { name: 'Next Round' }).click()
       await expect(page.getByText('Round 6 of 12')).toBeVisible()
+      await expect(page.locator('tbody tr').first().locator('input[type="number"]').nth(5)).toBeFocused()
       await expect.poll(async () => nextRoundHeader.evaluate((header, scroller) => {
         const headerBounds = header.getBoundingClientRect()
         const scrollerBounds = scroller.getBoundingClientRect()
         return headerBounds.left >= scrollerBounds.left && headerBounds.right <= scrollerBounds.right
       }, await gridScroller.elementHandle())).toBe(true)
+      await expect.poll(async () => page.locator('tbody tr').first().locator('input[type="number"]').nth(5).evaluate(input => {
+        const bounds = input.getBoundingClientRect()
+        const scrollerBounds = input.closest('.overflow-x-auto')!.getBoundingClientRect()
+        const playerColumnBounds = input.closest('tr')!.cells[0]!.getBoundingClientRect()
+        return bounds.left >= playerColumnBounds.right && bounds.right <= scrollerBounds.right
+          && bounds.top >= 0 && bounds.bottom <= window.innerHeight
+      })).toBe(true)
     } else {
       await page.getByRole('button', { name: 'Next Round' }).click()
+      await expect(page.locator('tbody tr').first().locator('input[type="number"]').nth(roundNumber)).toBeFocused()
     }
   }
 })

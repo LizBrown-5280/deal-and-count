@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, nextTick } from 'vue'
 import { getAcePreset, type PresetLockedSetting } from './acePresets'
+import type { SetupValues } from '@/stores/gameSession'
 
 export type WinCondition = 'lowest_wins' | 'highest_wins'
 export type ReportingMode = 'individual_inputs' | 'shared_team_input'
@@ -14,6 +15,7 @@ export interface ACEConfig {
   totalRounds: number
   totalGroups?: number
   maxPlayers?: number | null
+  allowDropIns?: boolean
   useQuickFill: boolean
   quickFillAmount: number
 }
@@ -26,6 +28,7 @@ interface GroupEntry {
 
 const props = defineProps<{
   mode: 'swipe' | 'adaptive'
+  initialSetup?: SetupValues | null
 }>()
 
 const selectedPreset = computed(() => getAcePreset(props.mode))
@@ -33,7 +36,7 @@ const isSettingHidden = (setting: PresetLockedSetting) => selectedPreset.value?.
 const effectiveMaxPlayers = computed(() => selectedPreset.value?.defaults.maxPlayers ?? maxPlayers.value)
 
 const emit = defineEmits<{
-  (e: 'complete', payload: { config: ACEConfig; playerNames: string[]; structuredGroups?: GroupEntry[] }): void
+  (e: 'complete', payload: { config: ACEConfig; playerNames: string[]; structuredGroups?: GroupEntry[]; assignedTeamIds?: Array<number | null> }): void
   (e: 'cancel'): void
 }>()
 
@@ -46,6 +49,7 @@ const useQuickFill = ref<boolean>(true)
 const quickFillAmount = ref<number>(-10)
 const groupCount = ref<number>(2)
 const maxPlayers = ref<number | null>(null)
+const allowDropIns = ref(true)
 const groupValidationMessage = ref('')
 const maxPlayersValidationMessage = ref('')
 const roundsValidationMessage = ref('')
@@ -58,17 +62,13 @@ const capitalizeFlatPlayer = (index: number) => {
   if (name !== undefined) flatPlayers.value[index] = capitalizeName(name)
 }
 
-const capitalizeGroupName = (groupIndex: number) => {
-  const group = groupEntries.value[groupIndex]
-  if (group) group.name = capitalizeName(group.name)
-}
-
 const capitalizeGroupedPlayer = (groupIndex: number, playerIndex: number) => {
   const group = groupEntries.value[groupIndex]
   if (group?.players[playerIndex] !== undefined) group.players[playerIndex] = capitalizeName(group.players[playerIndex])
 }
 
 const flatPlayers = ref<string[]>(['', ''])
+const flatTeamIds = ref<Array<number | null>>([null, null])
 const flatPlayerInputs = ref<HTMLInputElement[]>([])
 const startScoringButton = ref<HTMLButtonElement | null>(null)
 const groupEntries = ref<GroupEntry[]>([
@@ -100,7 +100,7 @@ const closeTeamNameEditor = async (group: GroupEntry) => {
   delete teamNameDrafts.value[group.id]
   delete teamNameErrors.value[group.id]
   if (playerValidationMessage.value === 'Save or cancel the team name edits before starting.' ||
-      playerValidationMessage.value === 'Return to Single Team Input to save or cancel the team name edits.') {
+      playerValidationMessage.value === 'Return to Team Assignments to save or cancel the team name edits.') {
     playerValidationMessage.value = ''
   }
   await nextTick()
@@ -225,6 +225,7 @@ const setFlatPlayerInputRef = (element: unknown, index: number) => {
 const addFlatPlayer = (): boolean => {
   if (!canAddPlayer()) return false
   flatPlayers.value.push('')
+  flatTeamIds.value.push(null)
   return true
 }
 
@@ -252,12 +253,16 @@ const handleFlatPlayerKeydown = (event: KeyboardEvent, index: number) => {
 
 const removeFlatPlayer = (index: number) => {
   flatPlayers.value.splice(index, 1)
+  flatTeamIds.value.splice(index, 1)
   playerValidationMessage.value = ''
   void nextTick(() => startScoringButton.value?.focus())
 }
 
 const removeEmptyFlatPlayers = () => {
-  flatPlayers.value = flatPlayers.value.filter(name => name.trim())
+  const retained = flatPlayers.value.map((name, index) => ({ name, teamId: flatTeamIds.value[index] ?? null }))
+    .filter(player => player.name.trim())
+  flatPlayers.value = retained.map(player => player.name)
+  flatTeamIds.value = retained.map(player => player.teamId)
   playerValidationMessage.value = ''
   void nextTick(() => startScoringButton.value?.focus())
 }
@@ -287,6 +292,32 @@ onMounted(() => {
     totalRounds.value = 8
     useQuickFill.value = false
   }
+  if (props.initialSetup) {
+    const { config, playerNames, structuredGroups } = props.initialSetup
+    scoringType.value = config.groupingStyle === 'single_person_scoring' && config.reportingMode === 'individual_inputs'
+      ? 'individual' : 'group'
+    pointCapture.value = config.reportingMode
+    seatingArrangement.value = config.groupingStyle === 'block_seats' ? 'block' : 'alternating'
+    winCondition.value = config.winCondition
+    totalRounds.value = config.totalRounds
+    useQuickFill.value = config.useQuickFill
+    quickFillAmount.value = config.quickFillAmount
+    maxPlayers.value = config.maxPlayers ?? null
+    allowDropIns.value = config.allowDropIns !== false
+    flatPlayers.value = [...playerNames]
+    flatTeamIds.value = playerNames.map((_, index) => props.initialSetup?.assignedTeamIds?.[index] ?? null)
+    if (structuredGroups) {
+      groupCount.value = Math.max(config.totalGroups ?? 0, structuredGroups.length)
+      groupEntries.value = structuredGroups.map((group, index) => ({
+        id: `g${index + 1}`,
+        name: group.name,
+        players: [...group.players]
+      }))
+    } else {
+      groupCount.value = config.totalGroups ?? 2
+      resizeGroups(groupCount.value)
+    }
+  }
 })
 
 const showPointCaptureQuestion = computed(() => scoringType.value === 'group')
@@ -301,6 +332,19 @@ const useNestedGroupInputs = computed(() => {
   return seatingArrangement.value === 'block' // Individually captured respects the toggle
 })
 
+const hasRestoredAlternatingTeams = computed(() =>
+  scoringType.value === 'group' && pointCapture.value === 'individual_inputs' &&
+  seatingArrangement.value === 'alternating' && Boolean(props.initialSetup?.assignedTeamIds) &&
+  groupCount.value === (props.initialSetup?.config.totalGroups ?? 2)
+)
+
+const hasMultipleAssignedTeams = () => {
+  const teams = flatPlayers.value.map((name, index) => ({ name, teamId: flatTeamIds.value[index] }))
+    .filter(player => player.name.trim())
+    .map((player, index) => player.teamId != null && player.teamId >= 1 && player.teamId <= groupCount.value
+      ? player.teamId : (index % groupCount.value) + 1)
+  return new Set(teams).size >= 2
+}
 
 const isFormValid = computed(() => {
   if (!Number.isInteger(totalRounds.value) || totalRounds.value < 1) return false
@@ -310,6 +354,7 @@ const isFormValid = computed(() => {
     const validGroups = groupEntries.value.filter(g => g.players.some(p => p.trim() !== ''))
     return validGroups.length >= 2
   }
+  if (hasRestoredAlternatingTeams.value && !hasMultipleAssignedTeams()) return false
   return true
 })
 
@@ -323,9 +368,9 @@ const handleSubmit = () => {
   groupValidationMessage.value = ''
   roundsValidationMessage.value = ''
   if (Object.keys(teamNameDrafts.value).length > 0) {
-    playerValidationMessage.value = scoringType.value === 'group' && pointCapture.value === 'shared_team_input'
+    playerValidationMessage.value = useNestedGroupInputs.value
       ? 'Save or cancel the team name edits before starting.'
-      : 'Return to Single Team Input to save or cancel the team name edits.'
+      : 'Return to Team Assignments to save or cancel the team name edits.'
     return
   }
   if (effectiveMaxPlayers.value !== null && countPlayerInputSlots() > effectiveMaxPlayers.value) {
@@ -336,6 +381,10 @@ const handleSubmit = () => {
   if (!isFormValid.value) {
     const playerCount = countEnteredPlayers()
     if (useNestedGroupInputs.value && groupEntries.value.filter(group => group.players.some(name => name.trim())).length < 2) {
+      playerValidationMessage.value = 'Add players to at least two teams.'
+      return
+    }
+    if (hasRestoredAlternatingTeams.value && !hasMultipleAssignedTeams()) {
       playerValidationMessage.value = 'Add players to at least two teams.'
       return
     }
@@ -353,9 +402,12 @@ const handleSubmit = () => {
 
   maxPlayersValidationMessage.value = ''
 
-  flatPlayers.value = flatPlayers.value
-    .map(name => capitalizeName(name.trim()))
-    .filter(Boolean)
+  const retained = flatPlayers.value.map((name, index) => ({
+    name: capitalizeName(name.trim()),
+    teamId: flatTeamIds.value[index] ?? null
+  })).filter(player => player.name)
+  flatPlayers.value = retained.map(player => player.name)
+  flatTeamIds.value = retained.map(player => player.teamId)
   groupEntries.value.forEach(group => {
     group.players = group.players
       .map(name => capitalizeName(name.trim()))
@@ -387,6 +439,7 @@ const handleSubmit = () => {
     totalRounds: totalRounds.value,
     totalGroups: scoringType.value === 'group' ? groupCount.value : undefined,
     maxPlayers: maxPlayers.value,
+    allowDropIns: allowDropIns.value,
     useQuickFill: useQuickFill.value,
     quickFillAmount: quickFillAmount.value
   }
@@ -394,7 +447,8 @@ const handleSubmit = () => {
   emit('complete', {
     config: finalConfig,
     playerNames: finalNames,
-    structuredGroups: useNestedGroupInputs.value ? groupEntries.value : undefined
+    structuredGroups: useNestedGroupInputs.value ? groupEntries.value : undefined,
+    assignedTeamIds: hasRestoredAlternatingTeams.value ? [...flatTeamIds.value] : undefined
   })
 }
 </script>
@@ -500,12 +554,12 @@ const handleSubmit = () => {
       </fieldset>
 
             <!-- 🎮 NEW SECTION: ROUNDS & MAX PLAYERS CONTAINER (Styled as a Fieldset with Legend Border) -->
-      <fieldset v-if="!isSettingHidden('roundCount') || !selectedPreset" class="rounded-xl border border-slate-700/60 bg-slate-900/30 px-3.5 pb-4 pt-1">
+      <fieldset class="rounded-xl border border-slate-700/60 bg-slate-900/30 px-3.5 pb-4 pt-1">
         <legend class="px-1.5 text-xs font-black text-slate-400 uppercase tracking-wider flex items-center space-x-1">
-          <span>Rounds & MaxPlayers</span>
+          <span>{{ selectedPreset && isSettingHidden('roundCount') ? 'Game Options' : 'Rounds & MaxPlayers' }}</span>
         </legend>
 
-        <div class="grid grid-cols-2 gap-3 mt-1">
+        <div v-if="!isSettingHidden('roundCount') || !selectedPreset" class="grid grid-cols-2 gap-3 mt-1">
           <label v-if="!isSettingHidden('roundCount')" class="space-y-1.5">
             <span class="block text-xs font-black text-slate-400 uppercase tracking-wider">Rounds</span>
             <input
@@ -545,6 +599,16 @@ const handleSubmit = () => {
             <p v-if="maxPlayersValidationMessage" class="text-xs font-bold text-rose-400" role="alert">{{ maxPlayersValidationMessage }}</p>
           </label>
         </div>
+        <label class="mt-3 flex items-start gap-2 text-xs font-bold text-slate-200">
+          <input v-model="allowDropIns" type="checkbox" aria-label="Allow Drop-Ins" aria-describedby="drop-ins-tip" class="mt-0.5 h-4 w-4 accent-purple-500" />
+          <span>
+            <span class="block">Allow Drop-Ins</span>
+            <span id="drop-ins-tip" class="mt-1 block text-xs font-normal text-slate-400">Allow players to join after the game starts.</span>
+          </span>
+        </label>
+        <p v-if="scoringType === 'group' && pointCapture === 'individual_inputs' && seatingArrangement === 'alternating' && allowDropIns" class="mt-2 text-xs text-slate-400">
+          Choose a team and seat for each drop-in; seating may no longer alternate.
+        </p>
       </fieldset>
 
       <!-- Win Condition Core Target Option Panel Card -->
@@ -591,39 +655,36 @@ const handleSubmit = () => {
             <div class="flex justify-between items-center border-b border-slate-700/40 pb-1.5">
               <div class="flex items-center space-x-1.5 w-full">
                 <span class="text-xs text-purple-400/80">📋</span>
-                <template v-if="pointCapture === 'shared_team_input'">
-                  <template v-if="teamNameDrafts[group.id] !== undefined">
-                    <input
-                      v-model="teamNameDrafts[group.id]"
-                      :ref="element => setTeamNameInput(element, group.id)"
-                      :aria-label="`Team name for ${group.name}`"
-                      :aria-invalid="Boolean(teamNameErrors[group.id])"
-                      :aria-describedby="teamNameErrors[group.id] ? `team-name-error-${group.id}` : undefined"
-                      type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false"
-                      class="min-w-0 flex-1 rounded border border-purple-500 bg-slate-800 px-2 py-1 text-xs font-black text-white focus:outline-none focus:ring-2 focus:ring-purple-400"
-                      @input="delete teamNameErrors[group.id]"
-                      @keydown.enter.prevent="saveTeamName(group)"
-                      @keydown.esc.prevent.stop="closeTeamNameEditor(group)"
-                    />
-                    <button type="button" :aria-label="`Save name for ${group.name}`" class="px-1 text-xs font-bold text-teal-300 hover:text-teal-200" @click="saveTeamName(group)">Save</button>
-                    <button type="button" :aria-label="`Cancel editing ${group.name}`" class="px-1 text-xs font-bold text-slate-400 hover:text-white" @click="closeTeamNameEditor(group)">Cancel</button>
-                  </template>
-                  <template v-else>
-                    <span class="min-w-0 flex-1 truncate text-xs font-black uppercase tracking-wide text-purple-400" :title="group.name">{{ group.name }}</span>
-                    <button
-                      :ref="element => setEditTeamButton(element, group.id)"
-                      type="button" :aria-label="`Edit ${group.name} name`" :title="`Edit ${group.name} name`"
-                      class="shrink-0 rounded p-1 text-purple-300 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-400"
-                      @click="startEditingTeamName(group)"
-                    >
-                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
-                    </button>
-                  </template>
+                <template v-if="teamNameDrafts[group.id] !== undefined">
+                  <input
+                    v-model="teamNameDrafts[group.id]"
+                    :ref="element => setTeamNameInput(element, group.id)"
+                    :aria-label="`Team name for ${group.name}`"
+                    :aria-invalid="Boolean(teamNameErrors[group.id])"
+                    :aria-describedby="teamNameErrors[group.id] ? `team-name-error-${group.id}` : undefined"
+                    type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false"
+                    class="min-w-0 flex-1 rounded border border-purple-500 bg-slate-800 px-2 py-1 text-xs font-black text-white focus:outline-none focus:ring-2 focus:ring-purple-400"
+                    @input="delete teamNameErrors[group.id]"
+                    @keydown.enter.prevent="saveTeamName(group)"
+                    @keydown.esc.prevent.stop="closeTeamNameEditor(group)"
+                  />
+                  <button type="button" :aria-label="`Save name for ${group.name}`" class="px-1 text-xs font-bold text-teal-300 hover:text-teal-200" @click="saveTeamName(group)">Save</button>
+                  <button type="button" :aria-label="`Cancel editing ${group.name}`" class="px-1 text-xs font-bold text-slate-400 hover:text-white" @click="closeTeamNameEditor(group)">Cancel</button>
                 </template>
-                <input v-else v-model="group.name" type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeGroupName(gIdx)" class="bg-transparent text-xs font-black text-purple-400 uppercase tracking-wide focus:outline-none w-full border-b border-transparent focus:border-purple-500/40" />
+                <template v-else>
+                  <span class="min-w-0 flex-1 truncate text-xs font-black uppercase tracking-wide text-purple-400" :title="group.name">{{ group.name }}</span>
+                  <button
+                    :ref="element => setEditTeamButton(element, group.id)"
+                    type="button" :aria-label="`Edit ${group.name} name`" :title="`Edit ${group.name} name`"
+                    class="shrink-0 rounded p-1 text-purple-300 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-400"
+                    @click="startEditingTeamName(group)"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
+                  </button>
+                </template>
               </div>
             </div>
-            <p v-if="teamNameErrors[group.id] && pointCapture === 'shared_team_input'" :id="`team-name-error-${group.id}`" role="alert" class="text-xs font-bold text-rose-400">{{ teamNameErrors[group.id] }}</p>
+            <p v-if="teamNameErrors[group.id]" :id="`team-name-error-${group.id}`" role="alert" class="text-xs font-bold text-rose-400">{{ teamNameErrors[group.id] }}</p>
 
             <div v-for="(_, pIdx) in group.players" :key="pIdx" class="flex items-center space-x-2">
               <input v-model="group.players[pIdx]" type="text" enterkeyhint="next" placeholder="Player Name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeGroupedPlayer(gIdx, pIdx)" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none placeholder-slate-600 font-bold" />

@@ -10,7 +10,7 @@ import GameHeader from '@/components/GameHeader.vue'
 import UserSettingsModal from '@/components/UserSettingsModal.vue'
 import AceScorePad from '@/components/ace/ScorePad.vue'
 import ConfirmationModal from '@/components/ConfirmationModal.vue'
-import type { ACEConfig } from '@/stores/gameSession'
+import type { ACEConfig, SetupValues } from '@/stores/gameSession'
 import { useSwipeSettingsStore } from '@/stores/swipeSettings'
 
 const settingsStore = useSwipeSettingsStore()
@@ -26,6 +26,8 @@ interface SetupGroup {
 
 const isSettingsModalOpen = ref(false)
 const isDeleteConfirmationVisible = ref(false)
+const isBackToSetupConfirmationVisible = ref(false)
+const setupToEdit = ref<SetupValues | null>(null)
 const noticeMessage = ref<string | null>(null)
 const displayedNotice = computed(() => noticeMessage.value || sessionStore.errorMessage)
 
@@ -63,6 +65,7 @@ const handleResumeSession = (sessionId: string) => {
 
 const handleStartNewSession = () => {
   sessionStore.pauseCurrentSession()
+  setupToEdit.value = null
   currentStep.value = 'setup'
 }
 
@@ -95,11 +98,46 @@ const closeNotice = () => {
   sessionStore.clearError()
 }
 
-const handleSetupComplete = (payload: { config: ACEConfig; playerNames: string[]; structuredGroups?: SetupGroup[] }) => {
-  sessionStore.initializeSession(payload.config, payload.playerNames, payload.structuredGroups)
-  currentStep.value = 'scorepad'
+const handleSetupComplete = (payload: { config: ACEConfig; playerNames: string[]; structuredGroups?: SetupGroup[]; assignedTeamIds?: Array<number | null> }) => {
+  try {
+    sessionStore.initializeSession(payload.config, payload.playerNames, payload.structuredGroups, setupToEdit.value !== null, payload.assignedTeamIds)
+    setupToEdit.value = null
+    currentStep.value = 'scorepad'
+  } catch (error) {
+    if (!(error instanceof DOMException) && !(error instanceof SyntaxError)) throw error
+    showNotice('We could not save the score page. Please try again.')
+  }
 }
 
+const returnToSetup = () => {
+  try {
+    const setup = sessionStore.getSetupValues()
+    sessionStore.clearScoresForSetup()
+    setupToEdit.value = setup
+    currentStep.value = 'setup'
+    if (sessionStore.config.reportingMode === 'shared_team_input' &&
+        sessionStore.players.some(player => player.teamMembers === undefined || player.teamMembersIncomplete)) {
+      showNotice('This older score page did not save team member names. Please enter them again in setup.')
+    }
+  } catch (error) {
+    if (!(error instanceof DOMException) && !(error instanceof SyntaxError)) throw error
+    showNotice('We could not save the score page. Please try again before returning to setup.')
+  }
+}
+
+const requestBackToSetup = () => {
+  if (sessionStore.hasScoresEntered) isBackToSetupConfirmationVisible.value = true
+  else returnToSetup()
+}
+
+const handleSetupCancel = () => {
+  if (setupToEdit.value) {
+    setupToEdit.value = null
+    currentStep.value = 'scorepad'
+  } else {
+    currentStep.value = 'sessions'
+  }
+}
 
 
 const handleExitToMainMenu = () => {
@@ -123,6 +161,13 @@ const handleExitToMainMenu = () => {
       message="All stored sessions for this score pad will be permanently deleted."
       confirm-label="Delete All"
       @choice="handleDeleteConfirmation"
+    />
+    <ConfirmationModal
+      v-model="isBackToSetupConfirmationVisible"
+      title="Return to setup?"
+      message="Scores entered for this round will be cleared."
+      confirm-label="Back to Setup"
+      @choice="choice => { if (choice === 'confirm') returnToSetup() }"
     />
 
         <!-- Unified Top Navigation Header Hook -->
@@ -151,8 +196,9 @@ const handleExitToMainMenu = () => {
     <div v-else-if="currentStep === 'setup'" class="flex-1 flex flex-col justify-center py-6 px-4">
       <SetupWizardPanel
         :mode="pad"
+        :initial-setup="setupToEdit"
         @complete="handleSetupComplete"
-        @cancel="currentStep = 'sessions'"
+        @cancel="handleSetupCancel"
       />
     </div>
 
@@ -161,6 +207,7 @@ const handleExitToMainMenu = () => {
       <AceScorePad
         :read-only="sessionStore.isCompleted"
         @quit="handleQuitSession"
+        @back-to-setup="requestBackToSetup"
         @finish="handleFinishSession"
       />
     </div>

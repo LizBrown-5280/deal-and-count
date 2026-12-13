@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { CanastaSessionType } from '@/types/canasta'
+import type { CanastaSessionType, CanastaSetup } from '@/types/canasta'
 
 interface PlayerDraft {
   id: number
@@ -8,15 +8,19 @@ interface PlayerDraft {
   team: 'teamWe' | 'teamThey'
 }
 
+const props = defineProps<{ initialSetup?: CanastaSetup | null }>()
+
 const emit = defineEmits<{
   (event: 'complete', payload: { sessionType: CanastaSessionType; players: PlayerDraft[]; starterPlayerId: number }): void
   (event: 'cancel'): void
 }>()
 
-const playerCount = ref<4 | 6>(4)
-const sessionType = ref<CanastaSessionType>('bothTeams')
-const starterPlayerId = ref(1)
-const players = ref<PlayerDraft[]>(createPlayers(4))
+const playerCount = ref<4 | 6>(props.initialSetup?.players.length === 6 ? 6 : 4)
+const sessionType = ref<CanastaSessionType>(props.initialSetup?.sessionType ?? 'bothTeams')
+const starterPlayerId = ref(props.initialSetup?.starterPlayerId ?? 1)
+const players = ref<PlayerDraft[]>(props.initialSetup
+  ? props.initialSetup.players.map(player => ({ ...player }))
+  : createPlayers(4))
 const errorMessage = ref('')
 
 function createPlayers(count: 4 | 6): PlayerDraft[] {

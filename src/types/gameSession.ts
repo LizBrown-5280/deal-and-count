@@ -23,6 +23,7 @@ export interface PersistedSession extends SessionStateFields {
     totalRounds: number
     totalGroups?: number
     maxPlayers?: number | null
+    allowDropIns?: boolean
     useQuickFill: boolean
     quickFillAmount: number
   }
@@ -32,6 +33,7 @@ export interface PersistedSession extends SessionStateFields {
     assignedTeamId: number
     teamName?: string
     teamMembers?: string[]
+    teamMembersIncomplete?: boolean
   }>
   rounds: Array<{
     roundNumber: number
@@ -40,6 +42,7 @@ export interface PersistedSession extends SessionStateFields {
   currentRoundIndex: number
   firstStarterSeatIndex?: number | null
   currentStarterSeatIndex?: number | null
+  setupGroups?: Array<{ name: string; players: string[] }>
   finalScores: Record<string, number>
   completedCleanly: boolean
   status?: SessionStatus

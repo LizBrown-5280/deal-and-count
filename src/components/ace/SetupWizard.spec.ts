@@ -165,7 +165,7 @@ describe('SetupWizardPanel keyboard player entry', () => {
     await wrapper.get('input[aria-label="Team name for Team 2"]').setValue('Discarded')
     await wrapper.findAll('button').find(button => button.text() === 'INDIVIDUAL SCORING')!.trigger('click')
     await wrapper.get('button[type="submit"]').trigger('submit')
-    expect(wrapper.text()).toContain('Return to Single Team Input to save or cancel the team name edits.')
+    expect(wrapper.text()).toContain('Return to Team Assignments to save or cancel the team name edits.')
     await wrapper.findAll('button').find(button => button.text() === 'TEAM SCORING')!.trigger('click')
     await wrapper.get('input[aria-label="Team name for Team 2"]').trigger('keydown', { key: 'Escape' })
     expect(wrapper.find('button[aria-label="Edit Team 2 name"]').exists()).toBe(true)
@@ -176,12 +176,92 @@ describe('SetupWizardPanel keyboard player entry', () => {
     wrapper.unmount()
   })
 
+  it('uses the team name editor for individually scored block seating', async () => {
+    const wrapper = mountSetup()
+    await wrapper.findAll('button').find(button => button.text() === 'TEAM SCORING')!.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'SITTING TOGETHER (BLOCK)')!.trigger('click')
+    await flatPlayerInputs(wrapper)[0]!.setValue('Alex')
+    await flatPlayerInputs(wrapper)[2]!.setValue('Sam')
+
+    await wrapper.get('button[aria-label="Edit Team 1 name"]').trigger('click')
+    const nameInput = wrapper.get<HTMLInputElement>('input[aria-label="Team name for Team 1"]')
+    expect(document.activeElement).toBe(nameInput.element)
+    await nameInput.setValue(' ')
+    await wrapper.get('button[aria-label="Save name for Team 1"]').trigger('click')
+    expect(wrapper.get('[role="alert"]').text()).toBe('Enter a team name.')
+    await nameInput.setValue('  fire  ')
+    await wrapper.get('button[type="submit"]').trigger('submit')
+    expect(wrapper.emitted('complete')).toBeUndefined()
+    expect(wrapper.text()).toContain('Save or cancel the team name edits before starting.')
+    await nameInput.trigger('keydown', { key: 'Enter' })
+    expect(document.activeElement).toBe(wrapper.get('button[aria-label="Edit Fire name"]').element)
+
+    await wrapper.get('button[aria-label="Edit Team 2 name"]').trigger('click')
+    await wrapper.get('input[aria-label="Team name for Team 2"]').setValue('Ice')
+    await wrapper.findAll('button').find(button => button.text() === 'ALTERNATING SEATS')!.trigger('click')
+    await wrapper.get('button[type="submit"]').trigger('submit')
+    expect(wrapper.text()).toContain('Return to Team Assignments to save or cancel the team name edits.')
+    await wrapper.findAll('button').find(button => button.text() === 'SITTING TOGETHER (BLOCK)')!.trigger('click')
+    await wrapper.get('input[aria-label="Team name for Team 2"]').trigger('keydown', { key: 'Escape' })
+    await wrapper.get('button[type="submit"]').trigger('submit')
+    expect(wrapper.emitted('complete')?.[0]?.[0]).toMatchObject({
+      config: { reportingMode: 'individual_inputs', groupingStyle: 'block_seats' },
+      structuredGroups: [{ name: 'Fire', players: ['Alex'] }, { name: 'Team 2', players: ['Sam'] }]
+    })
+    wrapper.unmount()
+  })
+
   it('uses the Swipe preset limit without showing an editable Max Players setting', () => {
     const wrapper = mountSetup('swipe')
 
     expect(wrapper.findAll('legend').find(legend => legend.text().startsWith('Players'))?.text()).toContain('(max 8)')
     expect(wrapper.findAll('label').some(label => label.text().includes('Max Players'))).toBe(false)
     expect(wrapper.findAll('legend').some(legend => legend.text() === 'Rounds & Max Players')).toBe(false)
+  })
+
+  it.each(['adaptive', 'swipe'] as const)('defaults drop-ins on and submits the selected setting for %s', async mode => {
+    const wrapper = mountSetup(mode)
+    const dropIns = wrapper.get<HTMLInputElement>('input[aria-label="Allow Drop-Ins"]')
+    expect(dropIns.element.checked).toBe(true)
+    await dropIns.setValue(false)
+    await flatPlayerInputs(wrapper)[0]!.setValue('Alex')
+    await flatPlayerInputs(wrapper)[1]!.setValue('Sam')
+    await wrapper.get('button[type="submit"]').trigger('submit')
+    expect(wrapper.emitted('complete')?.[0]?.[0]).toMatchObject({ config: { allowDropIns: false } })
+    wrapper.unmount()
+  })
+
+  it('explains how drop-ins affect alternating team seating', async () => {
+    const wrapper = mountSetup()
+    await wrapper.findAll('button').find(button => button.text() === 'TEAM SCORING')!.trigger('click')
+    expect(wrapper.text()).toContain('Choose a team and seat for each drop-in; seating may no longer alternate.')
+    await wrapper.get('input[aria-label="Allow Drop-Ins"]').setValue(false)
+    expect(wrapper.text()).not.toContain('Choose a team and seat for each drop-in; seating may no longer alternate.')
+    wrapper.unmount()
+  })
+
+  it('requires at least two teams when restoring drop-in team assignments', async () => {
+    const wrapper = mount(SetupWizardPanel, {
+      props: {
+        mode: 'adaptive',
+        initialSetup: {
+          config: {
+            mode: 'adaptive', winCondition: 'highest_wins', reportingMode: 'individual_inputs',
+            groupingStyle: 'alternating_seats', totalRounds: 8, totalGroups: 2,
+            useQuickFill: false, quickFillAmount: -10
+          },
+          playerNames: ['Sam', 'Taylor'],
+          assignedTeamIds: [2, 2]
+        }
+      }
+    })
+    await wrapper.get('button[type="submit"]').trigger('submit')
+    expect(wrapper.get('[role="alert"]').text()).toBe('Add players to at least two teams.')
+    await wrapper.findAll('button').find(button => button.text() === '+ Add Player')!.trigger('click')
+    await flatPlayerInputs(wrapper)[2]!.setValue('Alex')
+    await wrapper.get('button[type="submit"]').trigger('submit')
+    expect(wrapper.emitted('complete')?.[0]?.[0]).toMatchObject({ assignedTeamIds: [2, 2, null] })
+    wrapper.unmount()
   })
 
   it('allows exactly eight Swipe player inputs and leaves the add button enabled at the limit', async () => {

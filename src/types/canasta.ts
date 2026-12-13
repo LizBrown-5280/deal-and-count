@@ -2,6 +2,12 @@ export type CanastaTeamId = 'teamWe' | 'teamThey'
 export type CanastaSessionType = 'myTeamOnly' | 'bothTeams' | 'totalScoresOnly'
 export type CanastaHandId = 'hand1' | 'hand2' | 'hand3' | 'hand4'
 
+export interface CanastaSetup {
+  sessionType: CanastaSessionType
+  players: Array<{ id: number; name: string; team: CanastaTeamId }>
+  starterPlayerId: number
+}
+
 export interface CanastaHandInputs {
   allRequirements: boolean
   requirement7s: number

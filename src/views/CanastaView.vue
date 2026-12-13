@@ -8,7 +8,7 @@ import SessionsPanel, { type SessionPanelEntry } from '@/components/SessionsPane
 import ConfirmationModal from '@/components/ConfirmationModal.vue'
 import ScorePad from '@/components/canasta/ScorePad.vue'
 import SetupWizard from '@/components/canasta/SetupWizard.vue'
-import { createEmptyCanastaSession, type CanastaHandId, type CanastaHandInputs, type CanastaTeamId } from '@/types/canasta'
+import { createEmptyCanastaSession, type CanastaHandId, type CanastaHandInputs, type CanastaSetup, type CanastaTeamId } from '@/types/canasta'
 
 const canastaSettingsStore = useCanastaSettingsStore()
 const { settings } = storeToRefs(canastaSettingsStore)
@@ -16,11 +16,11 @@ const { settings } = storeToRefs(canastaSettingsStore)
 const isSettingsOpen = ref(false)
 const isDeleteConfirmationVisible = ref(false)
 const page = ref<'sessions' | 'setup' | 'scorepad'>('sessions')
-const canastaSetup = ref<{
-  sessionType: 'myTeamOnly' | 'bothTeams' | 'totalScoresOnly'
-  players: Array<{ id: number; name: string; team: 'teamWe' | 'teamThey' }>
-  starterPlayerId: number
-} | null>(null)
+const canastaSetup = ref<CanastaSetup | null>(null)
+const editingSetup = ref(false)
+const hasAdvanced = ref(false)
+const isBackToSetupConfirmationVisible = ref(false)
+const errorMessage = ref('')
 const canastaSession = ref(createEmptyCanastaSession('bothTeams'))
 const activeRound = ref(1)
 const activeSessionId = ref<number | null>(null)
@@ -36,6 +36,7 @@ interface SavedCanastaPage {
   activeRound: number
   readOnly: boolean
   completed?: boolean
+  hasAdvanced?: boolean
 }
 
 const savedPages = ref<SavedCanastaPage[]>([])
@@ -55,6 +56,7 @@ const sessionPanelRows = computed<SessionPanelEntry[]>(() => orderedPages.value.
     gameMode: savedPage.setup.sessionType === 'bothTeams' ? 'BOTH TEAMS' : savedPage.setup.sessionType === 'myTeamOnly' ? 'MY TEAM' : 'TOTALS ONLY',
     status,
     summary: `${teamNames[0]} vs ${teamNames[1]} · Round ${savedPage.activeRound}`,
+    isResumable: !savedPage.readOnly && !savedPage.completed,
   }
 }))
 
@@ -71,6 +73,7 @@ const saveActivePage = () => {
     activeRound: activeRound.value,
     readOnly: isReadOnly.value || isCompleted.value,
     completed: isCompleted.value,
+    hasAdvanced: hasAdvanced.value,
   }
   const existingIndex = savedPages.value.findIndex(savedPage => savedPage.id === pageSnapshot.id)
   if (existingIndex === -1) savedPages.value.unshift(pageSnapshot)
@@ -89,6 +92,8 @@ const startNewPage = () => {
   activeSessionId.value = null
   isReadOnly.value = false
   isCompleted.value = false
+  editingSetup.value = false
+  hasAdvanced.value = false
   page.value = 'setup'
 }
 
@@ -101,6 +106,8 @@ const openSavedPage = (savedPage: SavedCanastaPage) => {
   activeSessionId.value = savedPage.id
   isReadOnly.value = savedPage.readOnly
   isCompleted.value = savedPage.completed ?? false
+  hasAdvanced.value = savedPage.hasAdvanced ?? true
+  editingSetup.value = false
   page.value = 'scorepad'
 }
 
@@ -110,14 +117,40 @@ const openSavedPageById = (id: string) => {
 }
 
 const handleSetupComplete = (payload: NonNullable<typeof canastaSetup.value>) => {
-  canastaSetup.value = payload
-  activeSessionId.value = Date.now()
-  isReadOnly.value = false
-  isCompleted.value = false
-  canastaSession.value = createEmptyCanastaSession(payload.sessionType, activeSessionId.value)
-  activeRound.value = 1
-  page.value = 'scorepad'
-  saveActivePage()
+  const previous = {
+    setup: canastaSetup.value,
+    session: canastaSession.value,
+    sessionId: activeSessionId.value,
+    activeRound: activeRound.value,
+    isReadOnly: isReadOnly.value,
+    isCompleted: isCompleted.value,
+    hasAdvanced: hasAdvanced.value,
+    pages: JSON.parse(JSON.stringify(savedPages.value)) as SavedCanastaPage[]
+  }
+  try {
+    canastaSetup.value = payload
+    const createdAt = editingSetup.value ? canastaSession.value.createdAt : Date.now()
+    if (!editingSetup.value) activeSessionId.value = createdAt
+    isReadOnly.value = false
+    isCompleted.value = false
+    hasAdvanced.value = false
+    canastaSession.value = createEmptyCanastaSession(payload.sessionType, createdAt)
+    activeRound.value = 1
+    saveActivePage()
+    editingSetup.value = false
+    page.value = 'scorepad'
+  } catch (error) {
+    canastaSetup.value = previous.setup
+    canastaSession.value = previous.session
+    activeSessionId.value = previous.sessionId
+    activeRound.value = previous.activeRound
+    isReadOnly.value = previous.isReadOnly
+    isCompleted.value = previous.isCompleted
+    hasAdvanced.value = previous.hasAdvanced
+    savedPages.value = previous.pages
+    if (!(error instanceof DOMException) && !(error instanceof SyntaxError)) throw error
+    errorMessage.value = 'We could not save the score page. Please try again.'
+  }
 }
 
 const updateHandState = (handState: Record<CanastaHandId, Record<CanastaTeamId, CanastaHandInputs>>) => {
@@ -130,7 +163,49 @@ const updateHandState = (handState: Record<CanastaHandId, Record<CanastaTeamId, 
 const updateActiveRound = (round: number) => {
   if (isReadOnly.value) return
   activeRound.value = round
-  saveActivePage()
+  if (round > 1) hasAdvanced.value = true
+  try {
+    saveActivePage()
+  } catch (error) {
+    if (!(error instanceof DOMException) && !(error instanceof SyntaxError)) throw error
+    errorMessage.value = 'We could not save round progress. Avoid refreshing until storage is available.'
+  }
+}
+
+const returnToSetup = () => {
+  if (!canastaSetup.value || isReadOnly.value || hasAdvanced.value) return
+  const previousSession = canastaSession.value
+  const previousPages = JSON.parse(JSON.stringify(savedPages.value)) as SavedCanastaPage[]
+  try {
+    canastaSession.value = createEmptyCanastaSession(canastaSetup.value.sessionType, previousSession.createdAt)
+    saveActivePage()
+    editingSetup.value = true
+    page.value = 'setup'
+  } catch (error) {
+    if (!(error instanceof DOMException) && !(error instanceof SyntaxError)) throw error
+    canastaSession.value = previousSession
+    savedPages.value = previousPages
+    errorMessage.value = 'We could not save the score page. Please try again before returning to setup.'
+  }
+}
+
+const requestBackToSetup = () => {
+  if (!canastaSetup.value || hasAdvanced.value || isReadOnly.value) return
+  const empty = createEmptyCanastaSession(canastaSetup.value.sessionType)
+  if (JSON.stringify(canastaSession.value.handState) !== JSON.stringify(empty.handState)) {
+    isBackToSetupConfirmationVisible.value = true
+  } else {
+    returnToSetup()
+  }
+}
+
+const cancelSetup = () => {
+  if (editingSetup.value) {
+    editingSetup.value = false
+    page.value = 'scorepad'
+  } else {
+    page.value = 'sessions'
+  }
 }
 
 const completeActivePage = () => {
@@ -166,6 +241,21 @@ onMounted(() => {
 <template>
   <div class="min-h-screen bg-slate-900 text-slate-100 flex flex-col antialiased">
     <ConfirmationModal
+      :model-value="Boolean(errorMessage)"
+      title="Something went wrong"
+      :message="errorMessage"
+      notice
+      confirm-label="OK"
+      @choice="errorMessage = ''"
+    />
+    <ConfirmationModal
+      v-model="isBackToSetupConfirmationVisible"
+      title="Return to setup?"
+      message="Scores entered for this round will be cleared."
+      confirm-label="Back to Setup"
+      @choice="choice => { if (choice === 'confirm') returnToSetup() }"
+    />
+    <ConfirmationModal
       v-model="isDeleteConfirmationVisible"
       title="Delete Canasta score pages?"
       message="All saved Canasta score pages will be permanently deleted from this device."
@@ -193,8 +283,9 @@ onMounted(() => {
     </main>
     <SetupWizard
       v-else-if="page === 'setup'"
+      :initial-setup="editingSetup ? canastaSetup : null"
       @complete="handleSetupComplete"
-      @cancel="page = 'sessions'"
+      @cancel="cancelSetup"
     />
     <ScorePad
       v-else-if="page === 'scorepad' && canastaSetup"
@@ -207,9 +298,11 @@ onMounted(() => {
       :active-round="activeRound"
       :read-only="isReadOnly"
       :completed="isCompleted"
+      :can-return-to-setup="!hasAdvanced"
       @update:hand-state="updateHandState"
       @update:active-round="updateActiveRound"
       @complete="completeActivePage"
+      @back-to-setup="requestBackToSetup"
       @exit="page = 'sessions'"
       @finished="page = 'sessions'"
       @settings="isSettingsOpen = true"

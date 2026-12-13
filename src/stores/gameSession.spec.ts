@@ -58,6 +58,104 @@ describe('game session lifecycle', () => {
     expect(store.players.map(player => player.teamMembers)).toEqual([['Alex', 'Sam'], ['Taylor']])
   })
 
+  it('restores edited roster and starter when restarting setup without duplicating a page', () => {
+    const store = startSession()
+    const originalId = store.startedAt
+    store.setFirstStarter(2)
+    store.updatePlayer(1, 'Alexandra', null)
+    store.updateCellScore(1, '2', 7)
+    const setup = store.getSetupValues()
+    expect(setup.playerNames).toEqual(['Sam', 'Alexandra'])
+    store.clearScoresForSetup()
+    expect(store.rounds[0]?.scores).toEqual({ '1': null, '2': null })
+    store.initializeSession(setup.config, setup.playerNames, setup.structuredGroups, true)
+    expect(store.startedAt).toBe(originalId)
+    expect(store.players.map(player => player.playerName)).toEqual(['Sam', 'Alexandra'])
+    expect(store.players.find(player => player.seatIndex === store.firstStarterSeatIndex)?.playerName).toBe('Sam')
+    expect(JSON.parse(localStorage.getItem('swipe_game_history') || '[]')).toHaveLength(1)
+  })
+
+  it('retains block and shared team setup including empty team names', () => {
+    const store = useGameSessionStore()
+    const blockConfig: ACEConfig = { ...swipeConfig, mode: 'adaptive', groupingStyle: 'block_seats', totalGroups: 3 }
+    const groups = [
+      { name: 'Fire', players: ['Alex'] },
+      { name: 'Ice', players: ['Alex'] },
+      { name: 'Water', players: [] }
+    ]
+    store.initializeSession(blockConfig, ['Alex', 'Alex'], groups)
+    expect(store.players.map(player => player.assignedTeamId)).toEqual([1, 2])
+    store.loadPersistedSession('adaptive')
+    expect(store.getSetupValues().structuredGroups).toEqual(groups)
+
+    store.initializeSession({ ...blockConfig, reportingMode: 'shared_team_input' }, ['Alex', 'Alex'], groups)
+    store.loadPersistedSession('adaptive')
+    expect(store.getSetupValues().structuredGroups).toEqual(groups)
+  })
+
+  it('adds shared-score drop-ins to the team roster without creating score cells', () => {
+    const store = useGameSessionStore()
+    const teamConfig: ACEConfig = { ...swipeConfig, mode: 'adaptive', reportingMode: 'shared_team_input', groupingStyle: 'alternating_seats', totalGroups: 2 }
+    store.initializeSession(teamConfig, ['Alex', 'Sam'], [
+      { name: 'Fire', players: ['Alex'] }, { name: 'Ice', players: ['Sam'] }
+    ])
+    store.updateCellScore(1, 'team_1', 10)
+    store.addLatePlayer({ playerName: 'Taylor', groupIndex: 0, afterSeatIndex: null, joinCurrentRound: true, previousScoreMode: 'blank' })
+    expect(store.players[0]?.teamMembers).toEqual(['Alex', 'Taylor'])
+    expect(store.rounds[0]?.scores).toEqual({ team_1: 10, team_2: null })
+    store.loadPersistedSession('adaptive')
+    expect(store.players[0]?.teamMembers).toEqual(['Alex', 'Taylor'])
+  })
+
+  it('keeps the current starter when an alternating-team drop-in is seated before them', () => {
+    const store = useGameSessionStore()
+    const teamConfig: ACEConfig = { ...swipeConfig, mode: 'adaptive', groupingStyle: 'alternating_seats', totalGroups: 2 }
+    store.initializeSession(teamConfig, ['Alex', 'Sam'])
+    store.addLatePlayer({ playerName: 'Taylor', groupIndex: 1, afterSeatIndex: 'first', joinCurrentRound: true, previousScoreMode: 'blank' })
+    expect(store.starterTrackingByRound[1]).toBe(1)
+    store.loadPersistedSession('adaptive')
+    expect(store.starterTrackingByRound[1]).toBe(1)
+    const setup = store.getSetupValues()
+    store.clearScoresForSetup()
+    store.initializeSession(setup.config, setup.playerNames, setup.structuredGroups, true, setup.assignedTeamIds)
+    expect(store.players.find(player => player.seatIndex === store.starterTrackingByRound[1])?.playerName).toBe('Alex')
+    store.completeCurrentRound()
+    expect(store.players.find(player => player.seatIndex === store.starterTrackingByRound[2])?.playerName).toBe('Sam')
+  })
+
+  it('retains an indication of missing historical team members when a drop-in joins', () => {
+    const store = useGameSessionStore()
+    const teamConfig: ACEConfig = { ...swipeConfig, mode: 'adaptive', reportingMode: 'shared_team_input', groupingStyle: 'alternating_seats', totalGroups: 2 }
+    store.initializeSession(teamConfig, ['Alex', 'Sam'], [
+      { name: 'Fire', players: ['Alex'] }, { name: 'Ice', players: ['Sam'] }
+    ])
+    delete store.players[0]!.teamMembers
+    store.addLatePlayer({ playerName: 'Taylor', groupIndex: 0, afterSeatIndex: null, joinCurrentRound: true, previousScoreMode: 'blank' })
+    expect(store.players[0]).toMatchObject({ teamMembers: ['Taylor'], teamMembersIncomplete: true })
+  })
+
+  it('does not clear scores after the first round has been completed', () => {
+    const store = startSession()
+    completeFirstRound(store)
+    expect(() => store.clearScoresForSetup()).toThrow('Setup cannot be changed after the first round.')
+    expect(store.rounds[0]?.scores).toEqual({ '1': -10, '2': 5 })
+  })
+
+  it('restores scores and scratchpad if saving the return to setup fails', () => {
+    const store = startSession()
+    store.updateCellScore(1, '1', -10)
+    const scratchpad = localStorage.getItem('ace_active_session_swipe')
+    const originalSetItem = Storage.prototype.setItem
+    const save = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === 'swipe_game_history') throw new DOMException('Storage full', 'QuotaExceededError')
+      return originalSetItem.call(this, key, value)
+    })
+    expect(() => store.clearScoresForSetup()).toThrow('Storage full')
+    expect(store.rounds[0]?.scores['1']).toBe(-10)
+    expect(localStorage.getItem('ace_active_session_swipe')).toBe(scratchpad)
+    save.mockRestore()
+  })
+
   it('discards an untouched session when it is paused', () => {
     const store = startSession()
 

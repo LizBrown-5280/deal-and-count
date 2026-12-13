@@ -48,13 +48,17 @@ A game moves through three panels inside `src/views/AceGameView.vue`:
 2. **Setup** — name players, assign them to teams (single, alternating, or block), set round count and win condition
 3. **Scorepad** — enter each round's scores and watch live totals and rankings. In individual games, tap a player's name to view or edit it, move the player, or delete the player and their scores.
 
+Before advancing from the first round, use **Back to Setup** to update the game. Entered scores are cleared after confirmation; canceling setup returns to the cleared scorepad. After advancing, **Pause Game** returns to the scoring-pages list. In Canasta, selecting any later round locks setup, even if you return to round 1; older pages without a saved progress marker remain locked to protect scores.
+
 When adding a player to an individual game after the first round, you can fill their previous scores with the rounded average of the existing players' current totals. That total is spread across previous rounds; the current round remains blank.
+
+ACE and Swipe allow drop-ins by default. Clear **Allow Drop-Ins** in setup to hide Add Player on the scorepad. For alternating-seat teams, choose the new player's team and seat; the seating may no longer alternate. In shared-score games, a drop-in joins the team roster without changing team scores.
 
 In an individual game, tap **START** to choose who starts round 1. After round 1, the marker rotates through the player list and can no longer be changed manually. If the current starter is deleted, the next player starts instead.
 
 Adding a game means supplying a new set of ACE presets, not building a new scorepad.
 
-For ACE team scoring with single team input, use the pencil beside a team name to customize it before starting.
+For ACE team scoring with single team input or individually scored teams sitting together, use the pencil beside a team name to customize it before starting.
 Team results show the team members under each team name. Older shared-score pages may not include member names because they were not previously saved.
 
 Canasta is a separate scoring mode with its own setup and scoring rules. Its saved pages are stored locally in the browser.
