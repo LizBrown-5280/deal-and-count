@@ -9,8 +9,8 @@ export interface ReleaseNote {
 export const releaseNotes: ReleaseNote[] = [
   {
     version: '0.13.0',
-    date: null,
-    draft: true,
+    date: '2026-12-13',
+    draft: false,
     changes: [
       {
         title: 'Score controls stay in reach',
