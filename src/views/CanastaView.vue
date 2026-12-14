@@ -48,7 +48,8 @@ const sessionPanelRows = computed<SessionPanelEntry[]>(() => orderedPages.value.
     .join(' & '))
   const date = new Date(savedPage.createdAt)
   const dateLabel = `${date.toLocaleDateString('en-US', { year: '2-digit', month: '2-digit', day: '2-digit' })} @ ${date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`
-  const status = savedPage.completed ? 'Completed' : savedPage.readOnly ? 'Archived' : 'In Progress'
+  const isArchived = savedPage.readOnly && savedPage.completed !== false
+  const status = savedPage.completed ? 'Completed' : isArchived ? 'Archived' : 'Paused'
 
   return {
     id: String(savedPage.id),
@@ -56,7 +57,7 @@ const sessionPanelRows = computed<SessionPanelEntry[]>(() => orderedPages.value.
     gameMode: savedPage.setup.sessionType === 'bothTeams' ? 'BOTH TEAMS' : savedPage.setup.sessionType === 'myTeamOnly' ? 'MY TEAM' : 'TOTALS ONLY',
     status,
     summary: `${teamNames[0]} vs ${teamNames[1]} · Round ${savedPage.activeRound}`,
-    isResumable: !savedPage.readOnly && !savedPage.completed,
+    isResumable: !isArchived && !savedPage.completed,
   }
 }))
 
@@ -83,11 +84,6 @@ const saveActivePage = () => {
 }
 
 const startNewPage = () => {
-  if (activeSessionId.value && canastaSetup.value && !isReadOnly.value) {
-    const index = savedPages.value.findIndex(savedPage => savedPage.id === activeSessionId.value)
-    if (index >= 0) savedPages.value[index] = { ...savedPages.value[index]!, readOnly: true, updatedAt: Date.now() }
-    persistPages()
-  }
   canastaSetup.value = null
   activeSessionId.value = null
   isReadOnly.value = false
@@ -104,7 +100,7 @@ const openSavedPage = (savedPage: SavedCanastaPage) => {
   canastaSession.value.updatedAt = savedPage.updatedAt
   activeRound.value = savedPage.activeRound
   activeSessionId.value = savedPage.id
-  isReadOnly.value = savedPage.readOnly
+  isReadOnly.value = savedPage.readOnly && savedPage.completed !== false
   isCompleted.value = savedPage.completed ?? false
   hasAdvanced.value = savedPage.hasAdvanced ?? true
   editingSetup.value = false

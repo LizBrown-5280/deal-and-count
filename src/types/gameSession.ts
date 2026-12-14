@@ -4,8 +4,6 @@ export const activeSessionStorageKey = (mode: GameMode) => `ace_active_session_$
 
 export type SessionStatus = 'active' | 'paused' | 'not_completed' | 'completed'
 
-export const SESSION_GRACE_PERIOD_MS = 4 * 60 * 60 * 1000
-
 export interface SessionStateFields {
   isActive: boolean
   isCompleted: boolean
@@ -48,18 +46,18 @@ export interface PersistedSession extends SessionStateFields {
   status?: SessionStatus
 }
 
-export const getSessionStatus = ({ isActive, isCompleted, startedAt = Date.now(), status }: SessionStateFields & { startedAt?: number; status?: SessionStatus }): SessionStatus => {
-  if (status === 'not_completed') return 'not_completed'
-  if (isCompleted) return 'completed'
+export const getSessionStatus = ({ isActive, isCompleted, completedRounds, totalRounds }: SessionStateFields & { totalRounds?: number }): SessionStatus => {
+  if (isCompleted) {
+    return totalRounds !== undefined && completedRounds < totalRounds ? 'not_completed' : 'completed'
+  }
   if (isActive) return 'active'
-  if (Date.now() - startedAt >= SESSION_GRACE_PERIOD_MS) return 'not_completed'
   return 'paused'
 }
 
 export const sessionStatusLabel: Record<SessionStatus, string> = {
   active: 'In Progress',
   paused: 'Paused',
-  not_completed: 'Not Completed',
+  not_completed: 'Ended Early',
   completed: 'Completed'
 }
 

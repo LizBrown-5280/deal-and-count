@@ -37,6 +37,12 @@ test('Swipe setup, score entry, pause, and resume preserve scores', async ({ pag
   await page.getByRole('button', { name: /CLOSE TALLY BOOK/ }).click()
   await expect(page.getByRole('heading', { name: 'Historic Games' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Current Game(s)' })).toHaveCount(0)
+  const endedGame = page.locator('section .group').filter({ hasText: 'Ended Early' })
+  await expect(endedGame).toContainText('Alex')
+  await endedGame.click()
+  await expect(page.locator('tbody input').first()).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Next Round' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Back to Sessions' }).click()
 
   await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
   await page.getByPlaceholder('Player Name').nth(0).fill('Jamie')
@@ -52,6 +58,57 @@ test('Swipe setup, score entry, pause, and resume preserve scores', async ({ pag
   await expect(currentGames).not.toContainText('Alex')
   await expect(historicGames).toContainText('Alex')
   await expect(historicGames).not.toContainText('Jamie')
+})
+
+test('paused games remain resumable after starting another game', async ({ page }) => {
+  await page.goto('/swipe?pad=swipe')
+  for (const [first, second] of [['Alex', 'Sam'], ['Jamie', 'Taylor']]) {
+    await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+    await page.getByPlaceholder('Player Name').nth(0).fill(first!)
+    await page.getByPlaceholder('Player Name').nth(1).fill(second!)
+    await page.getByRole('button', { name: /START SCORING/ }).click()
+    await page.locator('tbody tr').nth(0).locator('input').first().fill('-10')
+    await page.locator('tbody tr').nth(1).locator('input').first().fill('5')
+    await page.getByRole('button', { name: 'Next Round' }).click()
+    await page.getByRole('button', { name: 'Pause Game' }).click()
+  }
+
+  await page.evaluate(() => {
+    const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
+    const original = history.find((game: { players: Array<{ playerName: string }> }) => game.players[0]?.playerName === 'Alex')
+    if (!original) throw new Error('Expected the original paused game')
+    original.status = 'not_completed'
+    localStorage.setItem('swipe_game_history', JSON.stringify(history))
+  })
+  await page.reload()
+  const currentGames = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Current Game(s)' }) })
+  const original = currentGames.locator('.group').filter({ hasText: 'Alex' })
+  await expect(original).toContainText('Paused')
+  await expect(currentGames).toContainText('Jamie')
+  await original.click()
+  await expect(page.locator('tbody tr').first().locator('input').first()).toHaveValue('-10')
+  await expect(page.locator('tbody tr').first().locator('input').nth(1)).toBeEnabled()
+})
+
+test('refresh and interrupted recovery preserve first-round scores as paused', async ({ page }) => {
+  await page.goto('/swipe?pad=swipe')
+  await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+  await page.getByPlaceholder('Player Name').nth(0).fill('Alex')
+  await page.getByPlaceholder('Player Name').nth(1).fill('Sam')
+  await page.getByRole('button', { name: /START SCORING/ }).click()
+  await page.locator('tbody tr').first().locator('input').first().fill('17')
+  await page.reload()
+  const paused = page.locator('section .group').filter({ hasText: 'Paused' })
+  await expect(paused).toBeVisible()
+  await paused.click()
+  await expect(page.locator('tbody tr').first().locator('input').first()).toHaveValue('17')
+
+  await page.goto('/')
+  await page.evaluate(() => localStorage.removeItem('swipe_game_history'))
+  await page.goto('/ace?pad=swipe')
+  await expect(paused).toBeVisible()
+  await paused.click()
+  await expect(page.locator('tbody tr').first().locator('input').first()).toHaveValue('17')
 })
 
 test('score controls keep the same visual and keyboard order at every screen size', async ({ page }) => {

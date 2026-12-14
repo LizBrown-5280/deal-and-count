@@ -39,7 +39,7 @@ const pad = computed<'swipe' | 'adaptive'>(() => {
 })
 
 onMounted(() => {
-  sessionStore.loadPersistedSession(pad.value)
+  sessionStore.loadPersistedSession(pad.value, { pauseOnRestore: true })
   currentStep.value = 'sessions'
   window.addEventListener('pagehide', handlePageHide)
 })
@@ -70,7 +70,10 @@ const handleStartNewSession = () => {
 }
 
 const handleQuitSession = () => {
-  if (!sessionStore.isCompleted) sessionStore.pauseCurrentSession()
+  if (!sessionStore.isCompleted) {
+    if (sessionStore.completedRounds === 0) sessionStore.discardCurrentSession()
+    else sessionStore.pauseCurrentSession()
+  }
   currentStep.value = 'sessions'
 }
 

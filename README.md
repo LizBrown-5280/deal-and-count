@@ -74,6 +74,8 @@ A game moves through three panels inside `src/views/AceGameView.vue`:
 2. **Setup** — name players, assign them to teams (single, alternating, or block), set round count and win condition
 3. **Scorepad** — enter each round's scores and watch live totals and rankings. In individual games, tap a player's name to view or edit it, move the player, or delete the player and their scores.
 
+Paused games remain resumable, including after starting another game. A game interrupted by a refresh or leaving the app is available to resume, including in its first round. ACE and Swipe games ended before the final round appear under Historic Games as **Ended Early** and can be viewed but not resumed. Older unfinished games remain resumable even if a previous version automatically labeled them ended early.
+
 Before advancing from the first round, use **Back to Setup** to update the game. Entered scores are cleared after confirmation; canceling setup returns to the cleared scorepad. After advancing, **Pause Game** returns to the scoring-pages list. In Canasta, selecting any later round locks setup, even if you return to round 1; older pages without a saved progress marker remain locked to protect scores.
 
 In ACE and its presets, click **Totals** to sort entire score rows: leaders first using Winning Score, then the opposite direction, then original seating/team order. Rows stay steady while scores change. Successfully advancing to the next round or changing the seating/team roster restores original order; sorting never changes seating or starting-player rotation.

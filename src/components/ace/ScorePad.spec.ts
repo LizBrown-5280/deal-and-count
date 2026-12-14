@@ -243,6 +243,7 @@ describe('AceScorePad end-game workflows', () => {
     const store = useGameSessionStore()
     store.initializeSession(config, ['Alex', 'Sam'])
     store.isCompleted = true
+    store.completedRounds = config.totalRounds
 
     const wrapper = mountScorePad(pinia, true)
     expect(wrapper.findAll('input[type="number"]').every(input => input.attributes('disabled') !== undefined)).toBe(true)

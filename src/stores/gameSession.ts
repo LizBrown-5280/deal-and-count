@@ -90,7 +90,6 @@ export const useGameSessionStore = defineStore('gameSession', () => {
   const completedRounds = ref<number>(0)
   const firstStarterSeatIndex = ref<number | null>(null)
   const currentStarterSeatIndex = ref<number | null>(null)
-  const pendingPreviousSession = ref<{ mode: GameMode; id: string } | null>(null)
   const errorMessage = ref<string | null>(null)
   const setupGroups = ref<SetupGroup[]>([])
 
@@ -134,7 +133,7 @@ const getStorageKey = () => {
         isActive: isActive.value,
         isCompleted: isCompleted.value,
         completedRounds: completedRounds.value,
-        startedAt: startedAt.value
+        totalRounds: config.value.totalRounds
       })
     }
 
@@ -170,7 +169,7 @@ const getStorageKey = () => {
     return players.value[((firstIndex < 0 ? 0 : firstIndex) + currentRoundIndex.value - 1) % players.value.length]?.seatIndex ?? null
   }
 
-  const loadPersistedSession = (mode: GameMode = config.value.mode) => {
+  const loadPersistedSession = (mode: GameMode = config.value.mode, options: { pauseOnRestore?: boolean } = {}) => {
     try {
       const saved = localStorage.getItem(getActiveSessionKey(mode))
       if (saved) {
@@ -188,6 +187,10 @@ const getStorageKey = () => {
           ? null : restoreFirstStarter(parsed.firstStarterSeatIndex)
         currentStarterSeatIndex.value = restoreCurrentStarter(parsed.currentStarterSeatIndex)
         startedAt.value = parsed.startedAt || null
+        if (options.pauseOnRestore) {
+          isActive.value = false
+          syncSessionToHistory()
+        }
         console.log('⚡ ACE Store: Interrupted game data safely reloaded.')
       }
     } catch {
@@ -254,15 +257,8 @@ const getStorageKey = () => {
       firstStarterSeatIndex: firstStarterSeatIndex.value,
       currentStarterSeatIndex: currentStarterSeatIndex.value,
       isActive: isActive.value,
-      isCompleted: isCompleted.value,
-      pendingPreviousSession: pendingPreviousSession.value
+      isCompleted: isCompleted.value
     } : null
-    if (!isActive.value && players.value.length > 0 && startedAt.value && completedRounds.value > 0) {
-      pendingPreviousSession.value = {
-        mode: config.value.mode,
-        id: startedAt.value.toString()
-      }
-    }
 
     const previousStartedAt = startedAt.value
     const previousStarterId = firstStarterSeatIndex.value ?? currentStarterSeatIndex.value
@@ -368,7 +364,6 @@ const getStorageKey = () => {
         currentStarterSeatIndex.value = previous.currentStarterSeatIndex
         isActive.value = previous.isActive
         isCompleted.value = previous.isCompleted
-        pendingPreviousSession.value = previous.pendingPreviousSession
         throw error
       }
     } else saveActiveSessionToScratchpad()
@@ -585,25 +580,10 @@ const getStorageKey = () => {
       currentRoundIndex.value = completedRounds.value + 1
     }
 
-    if (pendingPreviousSession.value) {
-      const { mode, id } = pendingPreviousSession.value
-      const historyKey = `${mode}_game_history`
-      const historyList = JSON.parse(localStorage.getItem(historyKey) || '[]')
-      localStorage.setItem(historyKey, JSON.stringify(historyList.map((game: { id: string; status?: string }) =>
-        game.id === id ? { ...game, status: 'not_completed' } : game
-      )))
-      pendingPreviousSession.value = null
-    }
-
     persistCurrentSession()
   }
 
   const pauseCurrentSession = () => {
-    if (completedRounds.value === 0) {
-      discardCurrentSession()
-      return
-    }
-
     isActive.value = false
     syncSessionToHistory()
   }
@@ -646,7 +626,6 @@ const getStorageKey = () => {
     currentStarterSeatIndex.value = null
     isActive.value = false
     isCompleted.value = false
-    pendingPreviousSession.value = null
   }
 
   const endCurrentSession = () => {

@@ -28,6 +28,18 @@ export const releaseNotes: ReleaseNote[] = [
         title: 'Roomier home page',
         description: 'Score pad cards have more room for text on larger screens, with rows centered and arranged to fit the available space. The phone layout remains a single column.',
       },
+      {
+        title: 'Clearer saved-game cards',
+        description: 'Session cards give dates and game status more room on phones, tablets, and desktops. Canasta cards show the scoring mode beneath the date.',
+      },
+      {
+        title: 'Pick up where you left off',
+        description: 'Paused games remain available to resume after starting another game. If you refresh or leave the app during a game, you can return to your saved scores, even in the first round.',
+      },
+      {
+        title: 'Games ended early',
+        description: 'ACE and Swipe games ended before the final round appear in Historic Games as Ended Early. You can review their scores, but they cannot be resumed. Older unfinished games previously labeled ended early remain available to resume.',
+      },
     ],
   },
   {

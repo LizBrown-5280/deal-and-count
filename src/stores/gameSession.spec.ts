@@ -156,15 +156,16 @@ describe('game session lifecycle', () => {
     save.mockRestore()
   })
 
-  it('discards an untouched session when it is paused', () => {
+  it('preserves a first-round session when it is paused', () => {
     const store = startSession()
+    store.updateCellScore(1, '1', 17)
 
     store.pauseCurrentSession()
 
     expect(store.isActive).toBe(false)
-    expect(store.players).toHaveLength(0)
-    expect(localStorage.getItem('ace_active_session_swipe')).toBeNull()
-    expect(localStorage.getItem('swipe_game_history')).toBeNull()
+    const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
+    expect(history[0].status).toBe('paused')
+    expect(history[0].rounds[0].scores['1']).toBe(17)
   })
 
   it('removes a reopened untouched session from history when it is cancelled', () => {
@@ -184,7 +185,7 @@ describe('game session lifecycle', () => {
     }]))
 
     store.loadSessionById(sessionId || '', 'swipe')
-    store.pauseCurrentSession()
+    store.discardCurrentSession()
 
     expect(JSON.parse(localStorage.getItem('swipe_game_history') || '[]')).toHaveLength(0)
     expect(localStorage.getItem('ace_active_session_swipe')).toBeNull()
@@ -589,7 +590,7 @@ describe('game session lifecycle', () => {
     expect(updatedHistory[0].rounds[1].scores['1']).toBe(8)
   })
 
-  it('marks a paused session as not completed after four hours without deleting it', () => {
+  it('keeps an old paused session resumable after four hours', () => {
     const store = startSession()
     completeFirstRound(store)
     store.pauseCurrentSession()
@@ -599,8 +600,10 @@ describe('game session lifecycle', () => {
     localStorage.setItem('swipe_game_history', JSON.stringify(history))
 
     const reloadedHistory = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
-    expect(getSessionStatus(reloadedHistory[0])).toBe('not_completed')
+    expect(getSessionStatus(reloadedHistory[0])).toBe('paused')
     expect(reloadedHistory).toHaveLength(1)
+    store.loadSessionById(reloadedHistory[0].id, 'swipe')
+    expect(store.isActive).toBe(true)
   })
 
   it('keeps a paused session paused when a replacement setup is abandoned', () => {
@@ -610,13 +613,13 @@ describe('game session lifecycle', () => {
     store.pauseCurrentSession()
 
     store.initializeSession(swipeConfig, ['Taylor', 'Jordan'])
-    store.pauseCurrentSession()
+    store.discardCurrentSession()
 
     const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
     expect(history.find((game: { players: Array<{ playerName: string }> }) => game.players[0]?.playerName === 'Alex').status).toBe('paused')
   })
 
-  it('marks the previous paused session not completed after the replacement completes round one', () => {
+  it('keeps the previous paused session resumable after another game starts', () => {
     const store = startSession()
     completeFirstRound(store)
     store.startedAt = Date.now() - 1000
@@ -628,7 +631,11 @@ describe('game session lifecycle', () => {
     store.completeCurrentRound()
 
     const history = JSON.parse(localStorage.getItem('swipe_game_history') || '[]')
-    expect(history.find((game: { players: Array<{ playerName: string }> }) => game.players[0]?.playerName === 'Alex').status).toBe('not_completed')
+    const previous = history.find((game: { players: Array<{ playerName: string }> }) => game.players[0]?.playerName === 'Alex')
+    expect(previous.status).toBe('paused')
+    store.loadSessionById(previous.id, 'swipe')
+    expect(store.isActive).toBe(true)
+    expect(store.players[0]?.playerName).toBe('Alex')
   })
 
   it('assigns alternating seats across the configured ACE group count', () => {

@@ -102,3 +102,28 @@ test('Canasta restores setup and locks it once a later round has opened', async 
   await expect(page.getByRole('button', { name: 'Pause Game' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Back to Setup' })).toHaveCount(0)
 })
+
+test('Canasta preserves a paused game after refresh and starting another game', async ({ page }) => {
+  await page.goto('/canasta')
+  for (const names of [['Alex', 'Sam', 'Jamie', 'Taylor'], ['Lee', 'Jo', 'Max', 'Kim']]) {
+    await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+    for (const [index, label] of ['We player 1', 'Them player 2', 'We player 3', 'Them player 4'].entries()) {
+      await page.getByLabel(label).fill(names[index]!)
+    }
+    await page.getByRole('button', { name: 'Start Canasta' }).click()
+    if (names[0] === 'Alex') {
+      await page.locator('main input[type="number"]').first().fill('12')
+      await page.reload()
+      const paused = page.locator('section .group').filter({ hasText: 'Alex' })
+      await expect(paused).toContainText('Paused')
+      await paused.click()
+      await expect(page.locator('main input[type="number"]').first()).toHaveValue('12')
+    }
+    await page.getByRole('button', { name: '🏠' }).click()
+  }
+  const original = page.locator('section .group').filter({ hasText: 'Alex' })
+  await expect(original).toContainText('Paused')
+  await original.click()
+  await expect(page.locator('main input[type="number"]').first()).toBeEnabled()
+  await expect(page.locator('main input[type="number"]').first()).toHaveValue('12')
+})

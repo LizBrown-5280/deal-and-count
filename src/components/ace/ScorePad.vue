@@ -685,7 +685,7 @@ const toggleQuickFillValue = () => {
         <div class="score-footer bg-slate-900/80 px-4 py-4 border-t border-slate-700/50 flex flex-wrap items-center justify-between gap-3">
           <p class="score-round-counter text-xs text-slate-400 font-medium">
             <template v-if="props.readOnly">
-              Completed game
+              {{ completedRounds < config.totalRounds ? 'Ended Early' : 'Completed game' }}
             </template>
             <template v-else>
               <span class="text-white font-bold">Round {{ currentRoundIndex }}</span> of {{ config.totalRounds }}

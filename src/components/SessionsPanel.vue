@@ -2,13 +2,13 @@
 import { computed } from 'vue'
 
 import { useGameSessionStore } from '@/stores/gameSession'
-import { gameModeLabel, getSessionStatus, sessionStatusLabel, type GameMode, type SessionStatus } from '@/types/gameSession'
+import { getSessionStatus, sessionStatusLabel, type GameMode, type SessionStatus } from '@/types/gameSession'
 
 
 export interface SessionPanelEntry {
   id: string
   date: string
-  gameMode: string
+  gameMode?: string
   status: string
   summary: string
   isResumable: boolean
@@ -36,7 +36,7 @@ interface SessionHistoryEntry {
   completedRounds?: number
   rounds?: Array<{ scores: Record<string, number | null> }>
   finalScores?: Record<string, number>
-  config?: { mode?: GameMode; winCondition?: 'lowest_wins' | 'highest_wins' }
+  config?: { mode?: GameMode; totalRounds?: number; winCondition?: 'lowest_wins' | 'highest_wins' }
   players?: Array<{ seatIndex: number; playerName: string }>
 }
 
@@ -49,7 +49,7 @@ const emit = defineEmits<{
 
 const sessionStore = props.sessions ? null : props.mode ? useGameSessionStore() : null
 
-const storedSessions = computed(() => {
+const storedSessions = computed<SessionPanelEntry[]>(() => {
   if (props.sessions) return props.sessions
   if (!props.mode || !sessionStore) return []
 
@@ -59,20 +59,6 @@ const storedSessions = computed(() => {
     const targetKey = `${props.mode}_game_history`
     const rawHistory = localStorage.getItem(targetKey)
     const historyList = (rawHistory ? JSON.parse(rawHistory) : []) as SessionHistoryEntry[]
-
-    let newestPausedId: string | null = null
-    historyList
-      .slice()
-      .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))
-      .forEach((game) => {
-        const isPaused = !game.isActive && !game.isCompleted && game.status !== 'not_completed'
-        if (isPaused && newestPausedId === null) newestPausedId = game.id
-        else if (isPaused) game.status = 'not_completed'
-      })
-
-    if (rawHistory) {
-      localStorage.setItem(targetKey, JSON.stringify(historyList))
-    }
 
     historyList.sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))
 
@@ -111,13 +97,11 @@ const storedSessions = computed(() => {
       return {
         id: game.id,
         date: dateLabel,
-        gameMode: game.config?.mode ? gameModeLabel[game.config.mode as GameMode] : 'ACE',
-        status: sessionStatusLabel[game.status === 'not_completed' ? 'not_completed' : getSessionStatus({
+        status: sessionStatusLabel[getSessionStatus({
           isActive: game.isActive ?? false,
           isCompleted: game.isCompleted ?? false,
           completedRounds: game.completedRounds ?? roundsPlayed,
-          startedAt: game.startedAt,
-          status: game.status
+          totalRounds: game.config?.totalRounds
         })],
         summary: summaryText,
         isResumable: !game.isCompleted
@@ -163,37 +147,34 @@ const sessionGroups = computed(() => [
       <div class="border-t border-slate-700/40 my-4"></div>
 
       <div class="space-y-4">
-        <section v-for="group in sessionGroups" :key="group.title" class="rounded-xl border border-slate-400/70 p-3">
+        <section v-for="group in sessionGroups" :key="group.title" class="rounded-xl border border-slate-400/70 px-1.5 py-3">
           <h3 class="mb-3 text-app-section-heading font-black uppercase tracking-wider text-slate-300">{{ group.title }}</h3>
           <div class="space-y-3 max-h-[240px] overflow-y-auto pr-1">
             <div
               v-for="session in group.sessions"
               :key="session.id"
               @click="emit('loadSession', session.id)"
-              class="w-full bg-slate-900/50 border border-slate-700/40 rounded-xl p-3.5 flex items-center justify-between cursor-pointer hover:border-slate-500/60 active:scale-99 transition-all group"
+              class="w-full bg-slate-900/50 border border-slate-700/40 rounded-xl px-1.5 py-3.5 grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-stretch cursor-pointer hover:border-slate-500/60 active:scale-99 transition-all group"
             >
-              <div class="flex-1 min-w-0 pr-3">
-                <div class="flex items-center space-x-2">
-                  <span class="text-app-supporting font-black text-slate-200">{{ session.date }}</span>
-                  <span class="text-app-caption bg-slate-800 px-1.5 py-0.5 rounded font-bold text-slate-400 uppercase tracking-wider">
-                    {{ session.gameMode }}
-                  </span>
+              <div class="min-w-0 pl-[5px] pr-2">
+                <div class="text-app-supporting font-black text-slate-200 break-words">{{ session.date }}</div>
+                <div v-if="session.gameMode" class="mt-1">
+                  <span class="text-app-caption bg-slate-800 px-1.5 py-0.5 rounded font-bold text-slate-400 uppercase tracking-wider">{{ session.gameMode }}</span>
                 </div>
                 <p class="text-slate-400 text-app-supporting mt-1 truncate font-medium">
                   {{ session.summary }}
                 </p>
               </div>
 
-              <div class="flex items-center space-x-2 flex-shrink-0">
+              <div class="flex min-w-0 items-center justify-center border-l border-slate-700/40 pl-2">
                 <span
                   :class="[
-                    'text-app-label font-black tracking-wider uppercase',
-                    session.status === 'In Progress' ? 'text-amber-400' : session.status === 'Paused' ? 'text-sky-400' : session.status === 'Completed' ? 'text-emerald-400' : session.status === 'Archived' ? 'text-slate-400' : 'text-rose-500 font-extrabold'
+                    'min-w-0 break-words text-center text-app-label font-black tracking-wider uppercase',
+                    session.status === 'In Progress' ? 'text-amber-400' : session.status === 'Paused' ? 'text-sky-400' : session.status === 'Completed' || session.status === 'Ended Early' ? 'text-emerald-400' : session.status === 'Archived' ? 'text-slate-400' : 'text-rose-500 font-extrabold'
                   ]"
                 >
                   {{ session.status }}
                 </span>
-                <span class="text-slate-600 group-hover:text-slate-400 text-xs transition-colors">➔</span>
               </div>
             </div>
           </div>

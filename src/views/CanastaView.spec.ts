@@ -60,6 +60,26 @@ describe('Canasta session persistence', () => {
     wrapper.unmount()
   })
 
+  it('restores an unfinished page previously archived by starting another game', async () => {
+    const wrapper = mountCanastaView()
+    await startPage(wrapper)
+    await wrapper.findComponent(ScorePad).find('input[type="number"]').setValue('12')
+    await wrapper.vm.$nextTick()
+    wrapper.unmount()
+    const pages = JSON.parse(localStorage.getItem('canasta_pages') || '[]')
+    pages[0].readOnly = true
+    pages[0].completed = false
+    localStorage.setItem('canasta_pages', JSON.stringify(pages))
+
+    const reopened = mountCanastaView()
+    await reopened.vm.$nextTick()
+    expect(reopened.findComponent(SessionsPanel).text()).toContain('Paused')
+    await openSavedPage(reopened)
+    expect(reopened.findComponent(ScorePad).props('readOnly')).toBe(false)
+    expect(reopened.findComponent(ScorePad).find<HTMLInputElement>('input[type="number"]').element.value).toBe('12')
+    reopened.unmount()
+  })
+
   it('confirms clearing scores and restores setup, with cancel returning to the cleared page', async () => {
     const wrapper = mountCanastaView()
     await startPage(wrapper)
