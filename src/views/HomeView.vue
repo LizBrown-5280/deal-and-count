@@ -116,6 +116,17 @@ const layoutPreviewContent = [
     title: 'Lorem Ipsum 9',
     subtitle: 'Proident sunt in culpa',
     description: 'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat.'
+  },
+  {
+    tagline: 'Dolor sit amet',
+    title: 'Lorem Ipsum 10',
+    description: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore.'
+  },
+  {
+    tagline: 'Consectetur adipiscing elit',
+    title: 'Lorem Ipsum 11',
+    subtitle: 'Sed do eiusmod tempor',
+    description: 'Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.'
   }
 ]
 
@@ -187,8 +198,8 @@ const navigateToGame = (game: CardGame) => {
       <p class="text-app-caption text-slate-400 mt-1 tracking-widest uppercase font-bold">Premium Card Scorekeeper</p>
     </header>
 
-    <!-- Games Container Grid: 1 Column on Mobile, Scales dynamically up to Desktop -->
-    <div class="max-w-md md:max-w-4xl mx-auto grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+    <!-- Games Container Grid -->
+    <div class="home-games-grid max-w-md mx-auto grid gap-6 grid-cols-1">
       <div
         v-for="game in displayedGames"
         :key="game.id"
@@ -255,5 +266,19 @@ const navigateToGame = (game: CardGame) => {
 <style scoped>
 div {
   -webkit-tap-highlight-color: transparent;
+}
+
+@media (min-width: 768px) {
+  .home-games-grid {
+    /* 25% wider than the former three-column, 56rem grid. */
+    max-width: 92.833332rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .home-games-grid > [data-home-card] {
+    flex: 0 0 22.083333rem;
+  }
 }
 </style>

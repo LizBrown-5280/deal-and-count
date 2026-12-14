@@ -14,7 +14,19 @@ export const releaseNotes: ReleaseNote[] = [
     changes: [
       {
         title: 'Responsive typography across screens',
-        description: 'A role-based type scale brings consistent text sizing to the home, setup, settings, dialogs, and results screens. Sizes adapt for phones, touch-oriented tablets, and desktops while preserving the scorepad’s established text sizing.',
+        description: 'Text is more consistent across the home, setup, settings, dialog, and results screens, with sizes suited to phones, touch-oriented tablets, and desktops.',
+      },
+      {
+        title: 'More readable scoring on tablets',
+        description: 'ACE and Swipe scorepads use larger text on touch-oriented tablets, including player names, scores, totals, and controls. Scoring text is also easier to read on other larger screens.',
+      },
+      {
+        title: 'Easier quick fill and score controls',
+        description: 'On wider tablets and desktops, winner quick-fill buttons expand to show full player names. Score controls now follow the same visual and keyboard order across screen sizes.',
+      },
+      {
+        title: 'Roomier home page',
+        description: 'Score pad cards have more room for text on larger screens, with rows centered and arranged to fit the available space. The phone layout remains a single column.',
       },
     ],
   },
