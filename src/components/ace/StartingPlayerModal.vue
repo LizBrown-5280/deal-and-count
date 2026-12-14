@@ -75,23 +75,23 @@ const handleTab = (event: KeyboardEvent) => {
       >
         <div class="flex items-start justify-between gap-4">
           <div>
-            <p class="text-[10px] font-black uppercase tracking-widest text-teal-400">Score page update</p>
-            <h2 id="starting-player-title" class="mt-1 text-xl font-black text-white">Starting Player</h2>
+            <p class="text-app-caption font-black uppercase tracking-widest text-teal-400">Score page update</p>
+            <h2 id="starting-player-title" class="mt-1 text-app-section-heading font-black text-white">Starting Player</h2>
           </div>
           <button type="button" class="text-slate-400 hover:text-white" aria-label="Close starting player dialog" @click="close">✕</button>
         </div>
-        <p class="mt-3 text-xs leading-relaxed text-slate-400">Choose who started round 1. The starting player rotates each round.</p>
+        <p class="mt-3 text-app-supporting leading-relaxed text-slate-400">Choose who started round 1. The starting player rotates each round.</p>
         <label class="mt-5 block space-y-1.5">
-          <span class="text-xs font-black uppercase tracking-wider text-slate-400">Round 1 starting player</span>
-          <select ref="selectElement" v-model="selectedSeatIndex" autocomplete="off" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm font-bold text-white outline-none focus:border-teal-500">
+          <span class="text-app-label font-black uppercase tracking-wider text-slate-400">Round 1 starting player</span>
+          <select ref="selectElement" v-model="selectedSeatIndex" autocomplete="off" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-app-control font-bold text-white outline-none focus:border-teal-500">
             <option :value="null">Choose a player</option>
             <option v-for="player in players" :key="player.seatIndex" :value="player.seatIndex">{{ player.playerName }}</option>
           </select>
         </label>
-        <p v-if="errorMessage" class="mt-3 text-xs font-bold text-rose-400" role="alert">{{ errorMessage }}</p>
+        <p v-if="errorMessage" class="mt-3 text-app-supporting font-bold text-rose-400" role="alert">{{ errorMessage }}</p>
         <div class="mt-6 flex justify-end gap-3">
-          <button type="button" class="rounded-xl border border-slate-600 bg-slate-900 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 hover:bg-slate-700" @click="close">Cancel</button>
-          <button type="button" class="rounded-xl bg-teal-500 px-4 py-3 text-xs font-black uppercase tracking-wider text-white hover:bg-teal-400" @click="save">Save</button>
+          <button type="button" class="rounded-xl border border-slate-600 bg-slate-900 px-4 py-3 text-app-control font-black uppercase tracking-wider text-slate-200 hover:bg-slate-700" @click="close">Cancel</button>
+          <button type="button" class="rounded-xl bg-teal-500 px-4 py-3 text-app-control font-black uppercase tracking-wider text-white hover:bg-teal-400" @click="save">Save</button>
         </div>
       </section>
     </div>

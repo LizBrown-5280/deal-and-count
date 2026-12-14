@@ -142,18 +142,18 @@ const sessionGroups = computed(() => [
     <!-- Main Sessions Box -->
     <div class="bg-slate-800/90 border border-slate-700/60 rounded-2xl p-5 shadow-xl">
       <div class="flex items-center justify-between mb-4">
-        <h2 class="text-sm font-black tracking-wider text-slate-300 uppercase">Scoring Pages</h2>
-        <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Archived ({{ props.historyRetentionDays }} days)</span>
+        <h2 class="text-app-section-heading font-black tracking-wider text-slate-300 uppercase">Scoring Pages</h2>
+        <span class="text-app-caption font-bold text-slate-500 uppercase tracking-widest">Archived ({{ props.historyRetentionDays }} days)</span>
       </div>
 
-      <p class="text-slate-400 text-xs leading-relaxed mb-5">
+      <p class="text-slate-400 text-app-body leading-relaxed mb-5">
         {{ props.description }}
       </p>
 
       <!-- 1. Flashy New Session Button Action -->
       <button
         @click="emit('startNew')"
-        class="w-full bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-400 hover:to-indigo-500 text-white font-black text-sm py-3.5 px-4 rounded-xl shadow-lg active:scale-98 transition-all tracking-wider mb-6 flex items-center justify-center space-x-2 border border-blue-400/20"
+        class="w-full bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-400 hover:to-indigo-500 text-white font-black text-app-control py-3.5 px-4 rounded-xl shadow-lg active:scale-98 transition-all tracking-wider mb-6 flex items-center justify-center space-x-2 border border-blue-400/20"
       >
         <span>➕</span>
         <span>START NEW SCORING PAGE</span>
@@ -164,7 +164,7 @@ const sessionGroups = computed(() => [
 
       <div class="space-y-4">
         <section v-for="group in sessionGroups" :key="group.title" class="rounded-xl border border-slate-400/70 p-3">
-          <h3 class="mb-3 text-xs font-black uppercase tracking-wider text-slate-300">{{ group.title }}</h3>
+          <h3 class="mb-3 text-app-section-heading font-black uppercase tracking-wider text-slate-300">{{ group.title }}</h3>
           <div class="space-y-3 max-h-[240px] overflow-y-auto pr-1">
             <div
               v-for="session in group.sessions"
@@ -174,12 +174,12 @@ const sessionGroups = computed(() => [
             >
               <div class="flex-1 min-w-0 pr-3">
                 <div class="flex items-center space-x-2">
-                  <span class="text-xs font-black text-slate-200">{{ session.date }}</span>
-                  <span class="text-[9px] bg-slate-800 px-1.5 py-0.5 rounded font-bold text-slate-400 uppercase tracking-wider">
+                  <span class="text-app-supporting font-black text-slate-200">{{ session.date }}</span>
+                  <span class="text-app-caption bg-slate-800 px-1.5 py-0.5 rounded font-bold text-slate-400 uppercase tracking-wider">
                     {{ session.gameMode }}
                   </span>
                 </div>
-                <p class="text-slate-400 text-xs mt-1 truncate font-medium">
+                <p class="text-slate-400 text-app-supporting mt-1 truncate font-medium">
                   {{ session.summary }}
                 </p>
               </div>
@@ -187,7 +187,7 @@ const sessionGroups = computed(() => [
               <div class="flex items-center space-x-2 flex-shrink-0">
                 <span
                   :class="[
-                    'text-[10px] font-black tracking-wider uppercase',
+                    'text-app-label font-black tracking-wider uppercase',
                     session.status === 'In Progress' ? 'text-amber-400' : session.status === 'Paused' ? 'text-sky-400' : session.status === 'Completed' ? 'text-emerald-400' : session.status === 'Archived' ? 'text-slate-400' : 'text-rose-500 font-extrabold'
                   ]"
                 >
@@ -207,8 +207,8 @@ const sessionGroups = computed(() => [
         @click="emit('deleteAll')"
         class="flex w-full flex-col items-center justify-center text-slate-500 hover:text-rose-400 transition-colors group active:scale-95"
       >
-        <span class="text-xs font-black tracking-wider uppercase group-hover:text-rose-400">DELETE ALL STORED PAGES</span>
-        <span class="text-[10px] text-slate-600 font-bold mt-0.5 uppercase tracking-widest">
+        <span class="text-app-control font-black tracking-wider uppercase group-hover:text-rose-400">DELETE ALL STORED PAGES</span>
+        <span class="text-app-caption text-slate-600 font-bold mt-0.5 uppercase tracking-widest">
           {{ storedSessions.length }} pages currently on local disk
         </span>
       </button>

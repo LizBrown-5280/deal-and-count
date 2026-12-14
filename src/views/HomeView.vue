@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useFavoriteScorePadsStore } from '@/stores/favoriteScorePads'
 import type { FavoriteScorePadId } from '@/stores/favoriteScorePads'
 import canastaImage from '@/assets/images/canasta.png'
@@ -8,7 +8,8 @@ import dealAndCountLogo from '@/assets/images/dandc.jpeg'
 import swipeImage from '@/assets/images/swipe.png'
 
 interface CardGame {
-  id: FavoriteScorePadId
+  id: string
+  favoriteId?: FavoriteScorePadId
   tagline: string
   title: string
   subtitle?: string
@@ -16,17 +17,20 @@ interface CardGame {
   imageSrc: string
   borderGlowClass: string
   cardTheme: string
-  routeName: string
+  routeName?: string
   // Pass explicit query parameters so the Setup Panel knows whether to lock settings or open them
   presetMode?: 'swipe' | 'adaptive'
+  isLayoutPreview?: boolean
 }
 
+const route = useRoute()
 const router = useRouter()
 const favoriteStore = useFavoriteScorePadsStore()
 
 const activeGames = ref<CardGame[]>([
   {
     id: 'canasta',
+    favoriteId: 'canasta',
     tagline: 'Melds made simple',
     title: 'CANASTA',
     subtitle: 'Hand, Knee, and Foot',
@@ -38,6 +42,7 @@ const activeGames = ref<CardGame[]>([
   },
   {
     id: 'swipe',
+    favoriteId: 'swipe',
     tagline: 'Every Point Counts',
     title: 'SWIPE',
     description: 'The perfect companion for your next game. Easily track each player’s round scores, view total tallies instantly, and see who is currently in the lead.',
@@ -49,6 +54,7 @@ const activeGames = ref<CardGame[]>([
   },
   {
     id: 'ace-custom',
+    favoriteId: 'ace-custom',
     tagline: 'Your table. Your rules',
     title: 'ACE',
     description: 'Unleash the ultimate sandbox score pad. Whether you are splitting into team block seats, alternating around a circle, or counting every hand down to zero, ACE adapts on the fly to fit whatever game night throws your way.',
@@ -60,8 +66,102 @@ const activeGames = ref<CardGame[]>([
   }
 ])
 
+const layoutPreviewContent = [
+  {
+    tagline: 'Lorem ipsum dolor sit amet',
+    title: 'Lorem Ipsum 1',
+    subtitle: 'Consectetur adipiscing elit',
+    description: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.'
+  },
+  {
+    tagline: 'Adipiscing elit sed do',
+    title: 'Lorem Ipsum 2',
+    description: 'Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.'
+  },
+  {
+    tagline: 'Tempor incididunt ut labore',
+    title: 'Lorem Ipsum 3',
+    subtitle: 'Ut enim ad minim veniam',
+    description: 'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.'
+  },
+  {
+    tagline: 'Dolore magna aliqua',
+    title: 'Lorem Ipsum 4',
+    description: 'Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.'
+  },
+  {
+    tagline: 'Quis nostrud exercitation',
+    title: 'Lorem Ipsum 5',
+    subtitle: 'Ullamco laboris nisi',
+    description: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.'
+  },
+  {
+    tagline: 'Commodo consequat',
+    title: 'Lorem Ipsum 6',
+    description: 'Nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore.'
+  },
+  {
+    tagline: 'Reprehenderit in voluptate',
+    title: 'Lorem Ipsum 7',
+    subtitle: 'Velit esse cillum dolore',
+    description: 'Eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit.'
+  },
+  {
+    tagline: 'Fugiat nulla pariatur',
+    title: 'Lorem Ipsum 8',
+    description: 'Anim id est laborum. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt.'
+  },
+  {
+    tagline: 'Occaecat cupidatat non',
+    title: 'Lorem Ipsum 9',
+    subtitle: 'Proident sunt in culpa',
+    description: 'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat.'
+  }
+]
+
+const previewStyles = [
+  {
+    imageSrc: canastaImage,
+    borderGlowClass: 'hover:border-blue-400/40 focus-within:ring-2 focus-within:ring-blue-500/30',
+    cardTheme: 'from-blue-500 to-indigo-600 shadow-blue-950/40'
+  },
+  {
+    imageSrc: swipeImage,
+    borderGlowClass: 'hover:border-teal-400/40 focus-within:ring-2 focus-within:ring-teal-500/30',
+    cardTheme: 'from-teal-500 to-emerald-600 shadow-teal-950/40'
+  },
+  {
+    imageSrc: dealAndCountLogo,
+    borderGlowClass: 'hover:border-purple-400/40 focus-within:ring-2 focus-within:ring-purple-500/30',
+    cardTheme: 'from-purple-500 to-fuchsia-600 shadow-purple-950/40'
+  }
+] as const
+const layoutPreviewCards: CardGame[] = layoutPreviewContent.map((content, index) => {
+  const style = previewStyles[index % previewStyles.length] ?? previewStyles[0]
+  return {
+    ...content,
+    ...style,
+    id: `layout-preview-${index + 1}`,
+    isLayoutPreview: true
+  }
+})
+
+const displayedGames = computed(() => route.query.debug === 'home-cards'
+  ? [...activeGames.value, ...layoutPreviewCards]
+  : activeGames.value)
+
+const isFavorite = (game: CardGame) => game.favoriteId
+  ? favoriteStore.isFavorite(game.favoriteId)
+  : false
+
+const toggleFavorite = (game: CardGame) => {
+  if (game.favoriteId) favoriteStore.toggleFavorite(game.favoriteId)
+}
+
 const navigateToGame = (game: CardGame) => {
-  if (game.id === 'swipe' || game.id === 'ace-custom') {
+  if (!game.routeName) return
+
+  if (game.presetMode) {
     router.push({
       name: 'ace-game',
       query: { pad: game.presetMode }
@@ -84,42 +184,47 @@ const navigateToGame = (game: CardGame) => {
       <h1 class="text-3xl md:text-4xl font-black tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-indigo-300 to-teal-400">
         DEAL & COUNT
       </h1>
-      <p class="text-slate-400 text-xs mt-1 tracking-widest uppercase font-bold">Premium Card Scorekeeper</p>
+      <p class="text-app-caption text-slate-400 mt-1 tracking-widest uppercase font-bold">Premium Card Scorekeeper</p>
     </header>
 
     <!-- Games Container Grid: 1 Column on Mobile, Scales dynamically up to Desktop -->
     <div class="max-w-md md:max-w-4xl mx-auto grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
       <div
-        v-for="game in activeGames"
+        v-for="game in displayedGames"
         :key="game.id"
+        :data-home-card="game.id"
+        :data-layout-preview="game.isLayoutPreview ? 'true' : undefined"
         @click="navigateToGame(game)"
         :class="[
-          'relative overflow-hidden rounded-2xl bg-slate-800/80 border border-slate-700/50 p-6 shadow-xl transition-all duration-200 cursor-pointer active:scale-98 group flex flex-col justify-between min-h-[190px]',
+          'relative overflow-hidden rounded-2xl bg-slate-800/80 border border-slate-700/50 p-6 shadow-xl transition-all duration-200 group flex flex-col justify-between min-h-[190px]',
+          game.routeName ? 'cursor-pointer active:scale-98' : 'cursor-default',
           game.borderGlowClass
         ]"
       >
         <!-- Card Upper Content -->
         <div class="flex items-start justify-between space-x-4">
           <div class="flex-1 min-w-0">
-            <h2 class="text-2xl font-black tracking-wide text-slate-50 mt-0.5 group-hover:text-blue-400 transition-colors">
+            <h2 class="text-app-page-title font-black tracking-wide text-slate-50 mt-0.5 group-hover:text-blue-400 transition-colors">
               {{ game.title }}
             </h2>
-            <p class="tagline text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mt-1 whitespace-nowrap">
+            <p class="tagline text-app-caption font-bold text-slate-400 uppercase tracking-widest leading-none mt-1 whitespace-nowrap">
               {{ game.tagline }}
             </p>
           </div>
 
           <div class="flex items-center gap-2 flex-shrink-0">
             <button
+              v-if="game.favoriteId"
               type="button"
               class="w-9 h-9 flex items-center justify-center rounded-lg text-2xl leading-none text-rose-300 hover:text-rose-200 hover:bg-slate-700/60 active:scale-95 transition-all"
-              :aria-label="favoriteStore.isFavorite(game.id) ? `Remove ${game.title} from favorite score pads` : `Add ${game.title} to favorite score pads`"
-              :aria-pressed="favoriteStore.isFavorite(game.id)"
-              :title="favoriteStore.isFavorite(game.id) ? 'Remove from favorite score pads' : 'Add to favorite score pads'"
-              @click.stop="favoriteStore.toggleFavorite(game.id)"
+              :aria-label="isFavorite(game) ? `Remove ${game.title} from favorite score pads` : `Add ${game.title} to favorite score pads`"
+              :aria-pressed="isFavorite(game)"
+              :title="isFavorite(game) ? 'Remove from favorite score pads' : 'Add to favorite score pads'"
+              @click.stop="toggleFavorite(game)"
             >
-              <span aria-hidden="true">{{ favoriteStore.isFavorite(game.id) ? '♥' : '♡' }}</span>
+              <span aria-hidden="true">{{ isFavorite(game) ? '♥' : '♡' }}</span>
             </button>
+            <span v-else aria-hidden="true" class="w-9 h-9 flex items-center justify-center rounded-lg text-2xl leading-none text-rose-300">♡</span>
 
             <!-- Image Asset Slots -->
             <div class="w-14 h-14 rounded-xl bg-slate-700/50 border border-slate-600/40 p-1 flex items-center justify-center overflow-hidden shadow-inner">
@@ -128,15 +233,15 @@ const navigateToGame = (game: CardGame) => {
           </div>
         </div>
 
-        <div class="description text-slate-400 text-sm mt-4 leading-relaxed">
-          <h3 v-if="game.subtitle" class="subtitles text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+        <div class="description text-slate-400 text-app-body mt-4 leading-relaxed">
+          <h3 v-if="game.subtitle" class="subtitles text-app-label font-bold text-slate-400 uppercase tracking-wider mb-2">
             {{ game.subtitle }}
           </h3>
           <p>{{ game.description }}</p>
         </div>
 
         <!-- Lower Action Anchor Bar -->
-        <div class="mt-6 pt-3 border-t border-slate-700/50 flex items-center justify-between text-xs font-bold text-slate-400 group-hover:text-slate-200 transition-colors">
+        <div class="mt-6 pt-3 border-t border-slate-700/50 flex items-center justify-between text-app-supporting font-bold text-slate-400 group-hover:text-slate-200 transition-colors">
           <span class="tracking-wider group-hover:text-blue-400 transition-colors">FLIP OPEN SCORE PAD</span>
           <div :class="['w-6 h-6 rounded-full bg-gradient-to-br flex items-center justify-center text-white text-xs font-bold transform transition-transform group-hover:translate-x-1 shadow', game.cardTheme]">
             ➔

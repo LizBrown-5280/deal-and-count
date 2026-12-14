@@ -5,4 +5,23 @@
 	--color-table-bg: #0f172a;
 	--color-accent-coral: #ff6b6b;
 	--color-accent-teal: #20b2aa;
+	--text-app-page-title: 1.5rem;
+	--text-app-section-heading: 1.125rem;
+	--text-app-body: 1rem;
+	--text-app-label: 0.875rem;
+	--text-app-control: 1rem;
+	--text-app-supporting: 0.875rem;
+	--text-app-caption: 0.75rem;
+}
+
+@media (min-width: 768px) and (pointer: coarse) and (hover: none) {
+	:root {
+		--text-app-page-title: 1.625rem;
+		--text-app-section-heading: 1.25rem;
+		--text-app-body: 1.125rem;
+		--text-app-label: 1rem;
+		--text-app-control: 1.125rem;
+		--text-app-supporting: 1rem;
+		--text-app-caption: 0.875rem;
+	}
 }

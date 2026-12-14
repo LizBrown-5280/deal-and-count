@@ -8,6 +8,17 @@ export interface ReleaseNote {
 // Drafts are visible for review but do not trigger the startup announcement.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: '0.14.0',
+    date: null,
+    draft: true,
+    changes: [
+      {
+        title: 'Responsive typography across screens',
+        description: 'A role-based type scale brings consistent text sizing to the home, setup, settings, dialogs, and results screens. Sizes adapt for phones, touch-oriented tablets, and desktops while preserving the scorepad’s established text sizing.',
+      },
+    ],
+  },
+  {
     version: '0.13.0',
     date: '2026-12-13',
     draft: false,

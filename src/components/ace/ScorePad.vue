@@ -468,14 +468,14 @@ const toggleQuickFillValue = () => {
     />
 
     <template v-else>
-      <div v-if="starterNotice" role="status" class="flex items-center justify-between gap-3 bg-blue-950/60 px-4 py-3 text-xs font-bold text-blue-200">
+      <div v-if="starterNotice" role="status" class="score-starter-notice flex items-center justify-between gap-3 bg-blue-950/60 px-4 py-3 text-xs font-bold text-blue-200">
         <span>{{ starterNotice }}</span>
         <button type="button" class="rounded-lg px-2 py-1 text-blue-200 hover:text-white" aria-label="Dismiss starting player notice" @click="starterNotice = ''">✕</button>
       </div>
       <!-- 👑 Winner Quick Fill Row (Only unfolds if active mode config allows it) -->
       <section v-if="config.useQuickFill && !props.readOnly" class="score-quickfill w-full overflow-hidden bg-slate-800/40 border-b border-slate-700/30 px-4 py-3">
       <div class="mx-auto w-fit max-w-full">
-         <div class="flex items-center space-x-3 mb-2">
+         <div class="score-quickfill-rule flex items-center space-x-3 mb-2">
           <span class="text-[10px] font-black tracking-wider text-slate-400 uppercase">
             Winner Quick Fill
           </span>
@@ -500,10 +500,11 @@ const toggleQuickFillValue = () => {
             @focus="showPlayerNameTooltip($event, row.displayName)"
             @blur="hidePlayerNameTooltip"
             @click="hidePlayerNameTooltip(); triggerQuickFill(row.key)"
-            class="w-[100px] min-w-[100px] max-w-[100px] shrink-0 bg-slate-800 border border-slate-600/70 hover:border-teal-500 rounded-xl px-2 py-2 text-xs font-black text-slate-200 active:scale-95 transition-all shadow flex items-center space-x-1.5 cursor-pointer"
+            class="quick-fill-player-button w-[100px] min-w-[100px] max-w-[100px] shrink-0 bg-slate-800 border border-slate-600/70 hover:border-teal-500 rounded-xl px-2 py-2 text-xs font-black text-slate-200 active:scale-95 transition-all shadow flex items-center space-x-1.5 cursor-pointer"
           >
             <span>👑</span>
-            <span class="quick-fill-name truncate">{{ row.compactDisplayName }}</span>
+            <span class="quick-fill-name quick-fill-name-compact truncate lg:hidden">{{ row.compactDisplayName }}</span>
+            <span class="quick-fill-name quick-fill-name-full hidden min-w-0 lg:block">{{ row.displayName }}</span>
           </button>
         </div>
       </div>
@@ -514,6 +515,12 @@ const toggleQuickFillValue = () => {
       <div class="score-board-card w-full bg-slate-800/90 border border-slate-700/60 rounded-2xl shadow-2xl flex flex-col flex-1">
         <div ref="scoreScroller" class="score-scroller overflow-x-auto w-full relative" tabindex="0" role="region" aria-label="Scores by player and round">
           <table ref="scoreTable" :style="{ '--score-round-count': config.totalRounds }" class="score-table w-full text-left border-collapse table-fixed">
+            <colgroup>
+              <col class="score-player-track" />
+              <col v-if="settings.totalColumnPlacement === 'rightOfPlayers'" class="score-total-track" />
+              <col v-for="r in rounds" :key="r.roundNumber" />
+              <col v-if="settings.totalColumnPlacement === 'end'" class="score-total-track" />
+            </colgroup>
             <thead>
               <tr class="bg-slate-900/60 border-b border-slate-700/60 text-[10px] font-black tracking-widest text-slate-400 uppercase">
                 <!-- Frozen Left Name Header Column -->
@@ -534,7 +541,7 @@ const toggleQuickFillValue = () => {
                   :key="r.roundNumber"
                   :ref="element => setRoundHeaderRef(element, r.roundNumber)"
                   :class="[
-                    'score-round-column p-3 text-center border-r border-slate-700/30 w-16 text-xs font-black select-none',
+                    'score-round-column p-3 text-center border-r border-slate-700/30 text-xs font-black select-none',
                     currentRoundIndex === r.roundNumber ? 'bg-teal-950 text-teal-400' : 'text-slate-400'
                   ]"
                 >
@@ -655,10 +662,10 @@ const toggleQuickFillValue = () => {
             </tbody>
           </table>
 
-        <div v-if="canAddLatePlayer" class="score-add-player border-t border-slate-700/50 bg-slate-900/30 pl-1">
+        <div v-if="canAddLatePlayer" class="score-add-player border-t border-slate-700/50 pl-1">
           <button
             type="button"
-            class="my-[3px] min-h-11 rounded-lg px-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 transition-colors hover:bg-slate-700/50 hover:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-400"
+            class="my-[3px] min-h-11 rounded-lg px-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 transition-colors hover:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-400"
             @click="isAddPlayerModalVisible = true"
           >
             + Add Player
@@ -676,7 +683,7 @@ const toggleQuickFillValue = () => {
 
         <!-- Footer Score Controls Toolbar -->
         <div class="score-footer bg-slate-900/80 px-4 py-4 border-t border-slate-700/50 flex flex-wrap items-center justify-between gap-3">
-          <p class="text-xs text-slate-400 font-medium">
+          <p class="score-round-counter text-xs text-slate-400 font-medium">
             <template v-if="props.readOnly">
               Completed game
             </template>
@@ -685,7 +692,24 @@ const toggleQuickFillValue = () => {
             </template>
           </p>
 
-          <div v-if="!props.readOnly" class="score-footer-actions flex flex-row-reverse flex-wrap items-center justify-start gap-2">
+          <div v-if="!props.readOnly" class="score-footer-actions flex flex-wrap items-stretch justify-start gap-2">
+            <button
+              v-if="!isLastRound"
+              type="button"
+              @click="isFirstRound ? emit('quit') : requestEndGame()"
+              :class="isFirstRound
+                ? 'rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 shadow-lg transition-all hover:border-slate-500 hover:bg-slate-700 active:scale-95 cursor-pointer'
+                : 'rounded-xl border border-rose-500/50 bg-rose-950/40 px-4 py-3 text-xs font-black uppercase tracking-wider text-rose-300 shadow-lg transition-all hover:border-rose-400 hover:bg-rose-900/60 active:scale-95 cursor-pointer'"
+            >
+              {{ isFirstRound ? 'Cancel Game' : 'End Game' }}
+            </button>
+            <button
+              type="button"
+              @click="completedRounds === 0 ? emit('back-to-setup') : emit('quit')"
+              class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 shadow-lg transition-all hover:border-slate-500 hover:bg-slate-700 active:scale-95 cursor-pointer"
+            >
+              {{ completedRounds === 0 ? 'Back to Setup' : 'Pause Game' }}
+            </button>
             <button
               v-if="!isLastRound"
               @click="advanceToNextRound"
@@ -701,23 +725,6 @@ const toggleQuickFillValue = () => {
               class="rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-6 py-3 text-xs font-black uppercase tracking-wider text-white shadow-lg transition-all active:scale-95 cursor-pointer"
             >
               See Final Scores
-            </button>
-            <button
-              type="button"
-              @click="completedRounds === 0 ? emit('back-to-setup') : emit('quit')"
-              class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 shadow-lg transition-all hover:border-slate-500 hover:bg-slate-700 active:scale-95 cursor-pointer"
-            >
-              {{ completedRounds === 0 ? 'Back to Setup' : 'Pause Game' }}
-            </button>
-            <button
-              v-if="!isLastRound"
-              type="button"
-              @click="isFirstRound ? emit('quit') : requestEndGame()"
-              :class="isFirstRound
-                ? 'rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 shadow-lg transition-all hover:border-slate-500 hover:bg-slate-700 active:scale-95 cursor-pointer'
-                : 'rounded-xl border border-rose-500/50 bg-rose-950/40 px-4 py-3 text-xs font-black uppercase tracking-wider text-rose-300 shadow-lg transition-all hover:border-rose-400 hover:bg-rose-900/60 active:scale-95 cursor-pointer'"
-            >
-              {{ isFirstRound ? 'Cancel Game' : 'End Game' }}
             </button>
           </div>
           <button
@@ -841,6 +848,10 @@ const toggleQuickFillValue = () => {
 
 .score-footer button {
   min-height: 44px;
+}
+
+.score-footer button,
+.quick-fill-player-button {
   transition-property: color, background-color, border-color, box-shadow, transform;
 }
 
@@ -852,11 +863,6 @@ const toggleQuickFillValue = () => {
 @media (min-width: 1280px) {
   .score-pad {
     --score-round-width: 4.75rem;
-  }
-
-  .player-name-full,
-  .score-table input[type='number'] {
-    font-size: 1rem;
   }
 }
 
@@ -971,9 +977,6 @@ input[type=number] {
   }
 
   .score-round-column {
-    width: 2.75rem !important;
-    min-width: 2.75rem !important;
-    max-width: 2.75rem !important;
     padding: 0.25rem !important;
   }
 
@@ -991,6 +994,124 @@ input[type=number] {
 
   .score-table input[type='number'] {
     font-size: 0.75rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .score-pad {
+    --score-player-width: 9rem;
+    --score-total-width: 6.6rem;
+  }
+
+  .score-player-track {
+    width: var(--score-player-width);
+  }
+
+  .score-total-track {
+    width: var(--score-total-width);
+  }
+
+  .score-round-column {
+    width: auto;
+  }
+
+  .score-board-main,
+  .score-board-main *,
+  .score-table input[type='number'],
+  .score-quickfill,
+  .score-quickfill *,
+  .score-starter-notice,
+  .score-starter-notice * {
+    font-size: var(--text-app-body);
+  }
+
+  .score-table thead *,
+  .score-add-player button {
+    font-size: var(--text-app-label);
+  }
+
+  .score-quickfill-rule,
+  .score-quickfill-rule *,
+  .score-quickfill .quick-fill-name,
+  .score-round-counter,
+  .score-round-counter *,
+  .score-footer button,
+  .score-footer button * {
+    font-size: var(--text-app-caption);
+  }
+
+  .score-add-player button {
+    max-width: 100%;
+  }
+}
+
+@media (min-width: 1024px) {
+  .score-quickfill > div > div:last-child {
+    overflow-x: auto;
+  }
+
+  .quick-fill-player-button {
+    width: max-content;
+    max-width: none;
+    text-align: left;
+  }
+
+  .quick-fill-name-full {
+    white-space: nowrap;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 768px) and (max-width: 1279px) {
+  .score-pad {
+    --score-player-width: 6rem;
+    --score-round-width: 4rem;
+  }
+
+  .score-quickfill > div {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+  }
+
+  .score-quickfill > div > div:first-child {
+    flex-shrink: 0;
+    margin-bottom: 0;
+  }
+
+  .score-quickfill > div > div:last-child {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0;
+  }
+
+  .score-footer {
+    padding-top: 0.625rem;
+    padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 768px) and (pointer: coarse) and (hover: none) {
+  .score-pad {
+    --score-round-width: 4.75rem;
+  }
+
+  .score-table .player-name-full,
+  .score-table .player-name-compact,
+  .score-table input[type='number'],
+  .score-table tbody .sticky-total-left,
+  .score-table tbody .sticky-total-right {
+    font-size: 1.25rem;
+  }
+
+  .score-quickfill .quick-fill-name {
+    font-size: 1rem;
+  }
+
+  .player-name-tooltip {
+    font-size: 1.125rem;
   }
 }
 
@@ -1013,7 +1134,6 @@ input[type=number] {
   }
 
   .score-footer-actions {
-    flex-direction: row;
     flex-wrap: nowrap;
     align-items: stretch;
   }
@@ -1027,4 +1147,5 @@ input[type=number] {
     letter-spacing: normal;
   }
 }
+
 </style>

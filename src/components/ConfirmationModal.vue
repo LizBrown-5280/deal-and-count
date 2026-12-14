@@ -57,15 +57,15 @@ watch(() => props.modelValue, async (isOpen) => {
         aria-modal="true"
         :aria-label="title"
       >
-        <h2 class="text-lg font-black text-white">{{ title }}</h2>
-        <p class="mt-3 text-sm leading-relaxed text-slate-300">{{ message }}</p>
+        <h2 class="text-app-section-heading font-black text-white">{{ title }}</h2>
+        <p class="mt-3 text-app-body leading-relaxed text-slate-300">{{ message }}</p>
 
         <div class="mt-6 flex justify-end gap-3">
           <button
             v-if="!notice"
             ref="cancelButton"
             type="button"
-            class="rounded-xl border border-slate-600 bg-slate-900 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-200 transition-colors hover:bg-slate-700"
+            class="rounded-xl border border-slate-600 bg-slate-900 px-4 py-3 text-app-control font-black uppercase tracking-wider text-slate-200 transition-colors hover:bg-slate-700"
             @click="close('cancel')"
           >
             {{ cancelLabel }}
@@ -73,7 +73,7 @@ watch(() => props.modelValue, async (isOpen) => {
           <button
             :ref="notice ? 'cancelButton' : undefined"
             type="button"
-            class="rounded-xl bg-rose-500 px-4 py-3 text-xs font-black uppercase tracking-wider text-white transition-colors hover:bg-rose-400"
+            class="rounded-xl bg-rose-500 px-4 py-3 text-app-control font-black uppercase tracking-wider text-white transition-colors hover:bg-rose-400"
             @click="close('confirm')"
           >
             {{ confirmLabel }}

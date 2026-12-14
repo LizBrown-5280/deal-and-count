@@ -142,7 +142,7 @@ onUnmounted(() => {
         <div class="animate-scale-up-bounce space-y-2">
           <div class="inline-flex items-center space-x-2 rounded-full border border-amber-400/40 bg-gradient-to-r from-amber-500/20 via-yellow-500/30 to-amber-500/20 px-4 py-1.5 shadow-lg shadow-amber-950/40 backdrop-blur-sm">
             <span class="animate-pulse text-base">👑</span>
-            <span class="text-[11px] font-black uppercase tracking-[0.3em] text-amber-300">Match Champion</span>
+            <span class="text-app-caption font-black uppercase tracking-[0.3em] text-amber-300">Match Champion</span>
             <span class="animate-pulse text-base">👑</span>
           </div>
         </div>
@@ -153,7 +153,7 @@ onUnmounted(() => {
 
         <div class="animate-jackpot-glow inline-block">
           <div class="min-w-[200px] rounded-2xl border-2 border-amber-400 bg-slate-950/80 px-8 py-4 shadow-[0_0_30px_rgba(251,191,36,0.3)]">
-            <p class="mb-0.5 text-[9px] font-black uppercase tracking-widest text-amber-400/70">Grand Total Tally</p>
+            <p class="mb-0.5 text-app-caption font-black uppercase tracking-widest text-amber-400/70">Grand Total Tally</p>
             <p class="font-mono text-4xl font-black tracking-wide text-amber-300">
               {{ winnerScore }}<span class="ml-1 text-lg font-bold text-amber-400">PTS</span>
             </p>
@@ -164,7 +164,7 @@ onUnmounted(() => {
           <div class="h-1 w-full overflow-hidden rounded-full border border-slate-800 bg-slate-900 p-px">
             <div class="animate-loader-countdown h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-400" />
           </div>
-          <p class="mt-2.5 text-[9px] font-bold uppercase tracking-widest text-slate-500">Tap screen to skip</p>
+          <p class="mt-2.5 text-app-caption font-bold uppercase tracking-widest text-slate-500">Tap screen to skip</p>
           <p class="sr-only">Final leaderboard in {{ remainingSeconds }} seconds</p>
         </div>
       </div>

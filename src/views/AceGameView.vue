@@ -234,6 +234,17 @@ const handleExitToMainMenu = () => {
 
 .ace-score-viewport > header {
   flex-shrink: 0;
+  --text-app-page-title: 1.25rem;
+  --text-app-caption: 0.625rem;
+}
+
+@media (min-width: 768px) and (pointer: coarse) and (hover: none) {
+  .ace-score-viewport > header {
+    --text-app-page-title: 1.375rem;
+    --text-app-caption: 0.75rem;
+    --text-2xl: 1.625rem;
+    font-size: 1.125rem;
+  }
 }
 
 /* Clear default phone touch delay styling highlights natively */

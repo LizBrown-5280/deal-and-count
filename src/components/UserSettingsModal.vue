@@ -45,21 +45,21 @@ const closeNotes = async () => {
       <!-- Header Area: Explicitly states the specific game context -->
       <div class="flex justify-between items-center mb-6 pb-3 border-b border-slate-700/40">
         <div>
-          <h2 class="text-lg font-black text-white tracking-wide uppercase">
+          <h2 class="text-app-section-heading font-black text-white tracking-wide uppercase">
             {{ gameName }} Settings
           </h2>
-          <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">Local preferences</p>
+          <p class="text-app-caption text-slate-400 font-bold uppercase tracking-widest mt-0.5">Local preferences</p>
         </div>
-        <button @click="$emit('close')" class="text-slate-400 hover:text-white text-xs font-bold uppercase tracking-wider">Close</button>
+        <button @click="$emit('close')" class="text-slate-400 hover:text-white text-app-control font-bold uppercase tracking-wider">Close</button>
       </div>
 
-      <div class="space-y-6 text-sm text-slate-200">
+      <div class="space-y-6 text-slate-200">
         <div class="space-y-2">
-          <label class="block text-xs font-black tracking-wider text-slate-400 uppercase">Keep History For</label>
+          <label class="block text-app-label font-black tracking-wider text-slate-400 uppercase">Keep History For</label>
           <select
             v-model.number="settings.historyRetentionDays"
             autocomplete="off"
-            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white font-bold focus:outline-none focus:border-blue-500 appearance-none cursor-pointer"
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-app-control text-white font-bold focus:outline-none focus:border-blue-500 appearance-none cursor-pointer"
           >
             <option :value="30">30 Days</option>
             <option :value="60">60 Days</option>
@@ -69,8 +69,8 @@ const closeNotes = async () => {
 
         <div class="flex items-center justify-between p-3 bg-slate-900/40 rounded-xl border border-slate-700/30">
           <div>
-            <label class="block font-bold text-slate-200 cursor-pointer" for="tips-toggle">Show Scoring Tips</label>
-            <p class="text-[11px] text-slate-400">Display hints during score inputs</p>
+            <label class="block text-app-label font-bold text-slate-200 cursor-pointer" for="tips-toggle">Show Scoring Tips</label>
+            <p class="text-app-supporting text-slate-400">Display hints during score inputs</p>
           </div>
           <input
             id="tips-toggle"
@@ -85,32 +85,32 @@ const closeNotes = async () => {
         </div>
 
         <div class="space-y-3">
-          <span class="block text-xs font-black tracking-wider text-slate-400 uppercase">Totals Column Placement</span>
+          <span class="block text-app-label font-black tracking-wider text-slate-400 uppercase">Totals Column Placement</span>
           <div class="grid grid-cols-2 gap-3">
             <label class="flex items-center space-x-3 bg-slate-900/30 border border-slate-700/60 p-3 rounded-xl cursor-pointer select-none active:bg-slate-700/20">
               <input type="radio" value="end" v-model="settings.totalColumnPlacement" autocomplete="off" class="w-4 h-4 accent-blue-500" />
-              <span class="font-bold text-xs text-slate-200">At End</span>
+              <span class="font-bold text-app-label text-slate-200">At End</span>
             </label>
             <label class="flex items-center space-x-3 bg-slate-900/30 border border-slate-700/60 p-3 rounded-xl cursor-pointer select-none active:bg-slate-700/20">
               <input type="radio" value="rightOfPlayers" v-model="settings.totalColumnPlacement" autocomplete="off" class="w-4 h-4 accent-blue-500" />
-              <span class="font-bold text-xs text-slate-200">Right of Players</span>
+              <span class="font-bold text-app-label text-slate-200">Right of Players</span>
             </label>
           </div>
         </div>
 
-        <div class="flex justify-between items-center pt-4 border-t border-slate-700/40 text-xs font-bold text-slate-500 uppercase tracking-widest">
+        <div class="flex justify-between items-center pt-4 border-t border-slate-700/40 text-app-caption font-bold text-slate-500 uppercase tracking-widest">
           <span>Software Version</span>
           <span class="font-mono text-slate-400">{{ settings.version }}</span>
         </div>
 
-        <button ref="notesButton" type="button" :aria-description="releaseNotesStore.hasUnreadNotes ? 'Unread release notes' : undefined" class="relative text-sm font-bold text-blue-300 underline hover:text-blue-200" @click="openNotes">
+        <button ref="notesButton" type="button" :aria-description="releaseNotesStore.hasUnreadNotes ? 'Unread release notes' : undefined" class="relative text-app-control font-bold text-blue-300 underline hover:text-blue-200" @click="openNotes">
           Release Notes
           <span v-if="releaseNotesStore.hasUnreadNotes" aria-hidden="true" data-unread-release-notes class="absolute -right-3 top-0 h-2 w-2 rounded-full bg-yellow-400 ring-1 ring-slate-900"></span>
         </button>
 
         <button
           @click="$emit('close')"
-          class="w-full bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-black text-sm py-3.5 rounded-xl shadow-lg active:scale-98 transition-all tracking-wider mt-2 border border-blue-400/20"
+          class="w-full bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-black text-app-control py-3.5 rounded-xl shadow-lg active:scale-98 transition-all tracking-wider mt-2 border border-blue-400/20"
         >
           DONE
         </button>
@@ -126,18 +126,18 @@ const closeNotes = async () => {
       @keydown.tab.prevent="backButton?.focus()"
     >
       <div class="flex items-center justify-between gap-4 border-b border-slate-700/40 pb-4">
-        <h2 id="release-notes-title" class="text-xl font-black text-white">Release Notes</h2>
+        <h2 id="release-notes-title" class="text-app-page-title font-black text-white">Release Notes</h2>
         <button ref="backButton" type="button" class="font-bold text-blue-300 hover:text-blue-200" @click="closeNotes">Back</button>
       </div>
-      <p v-if="!sortedNotes.length" class="mt-5 text-sm text-slate-400">No release notes are available yet.</p>
-      <p v-if="releaseNotesStore.storageError" role="alert" class="mt-4 text-sm text-rose-300">{{ releaseNotesStore.storageError }}</p>
+      <p v-if="!sortedNotes.length" class="mt-5 text-app-body text-slate-400">No release notes are available yet.</p>
+      <p v-if="releaseNotesStore.storageError" role="alert" class="mt-4 text-app-body text-rose-300">{{ releaseNotesStore.storageError }}</p>
       <article v-for="note in sortedNotes" :key="note.version" class="mt-6">
-        <h3 class="text-lg font-black text-slate-400">Version {{ note.version }}<span v-if="note.draft" class="ml-2 text-xs text-amber-300">DRAFT</span></h3>
-        <p class="mt-1 text-xs text-slate-400">{{ note.date || 'Release date to be announced' }}</p>
+        <h3 class="text-app-section-heading font-black text-slate-400">Version {{ note.version }}<span v-if="note.draft" class="ml-2 text-app-caption text-amber-300">DRAFT</span></h3>
+        <p class="mt-1 text-app-caption text-slate-400">{{ note.date || 'Release date to be announced' }}</p>
         <ul class="mt-4 space-y-4">
           <li v-for="change in note.changes" :key="change.title">
-            <strong class="text-sm text-blue-400">{{ change.title }}</strong>
-            <p class="mt-1 text-sm leading-relaxed text-slate-300">{{ change.description }}</p>
+            <strong class="text-app-label text-blue-400">{{ change.title }}</strong>
+            <p class="mt-1 text-app-body leading-relaxed text-slate-300">{{ change.description }}</p>
           </li>
         </ul>
       </article>

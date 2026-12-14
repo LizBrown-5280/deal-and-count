@@ -8,6 +8,10 @@ test('Add Player stays under the player column at different screen sizes', async
   await page.getByRole('button', { name: /START SCORING/ }).click()
 
   const button = page.getByRole('button', { name: '+ Add Player' })
+  await expect(page.locator('.score-add-player')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await button.hover()
+  await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect(button).toHaveCSS('margin-top', '3px')
   await expect(button).toHaveCSS('margin-bottom', '3px')
   for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 }, { width: 844, height: 390 }]) {

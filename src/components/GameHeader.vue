@@ -20,13 +20,13 @@ const releaseNotesStore = useReleaseNotesStore()
 <template>
   <header class="w-full bg-slate-800/60 border-b border-slate-700/50 px-4 py-4 backdrop-blur-md sticky top-0 z-30">
     <div class="max-w-4xl mx-auto flex items-center justify-between">
-      <router-link to="/" class="text-slate-400 hover:text-slate-200 text-sm font-bold flex items-center space-x-1 select-none">
+      <router-link to="/" class="text-slate-400 hover:text-slate-200 text-app-supporting font-bold flex items-center space-x-1 select-none">
         <span>🏠 Pads</span>
       </router-link>
 
       <div class="text-center flex-1 mx-4">
         <div class="flex items-center justify-center gap-2">
-          <h1 class="text-xl font-black tracking-wide text-purple-400 uppercase">{{ title }}</h1>
+          <h1 class="text-app-page-title font-black tracking-wide text-purple-400 uppercase">{{ title }}</h1>
           <button
             type="button"
             class="w-8 h-8 flex items-center justify-center text-2xl leading-none text-rose-300 hover:text-rose-200 active:scale-95 transition-all"
@@ -38,7 +38,7 @@ const releaseNotesStore = useReleaseNotesStore()
             <span aria-hidden="true">{{ favoriteStore.isFavorite(padId) ? '♥' : '♡' }}</span>
           </button>
         </div>
-        <p class="text-[10px] font-black tracking-widest text-blue-400 uppercase mt-0.5">{{ subtitle }}</p>
+        <p class="text-app-caption font-black tracking-widest text-blue-400 uppercase mt-0.5">{{ subtitle }}</p>
       </div>
 
       <button

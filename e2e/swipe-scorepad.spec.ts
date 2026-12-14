@@ -54,7 +54,7 @@ test('Swipe setup, score entry, pause, and resume preserve scores', async ({ pag
   await expect(historicGames).not.toContainText('Jamie')
 })
 
-test('score controls prioritize the next round on mobile and retain desktop order', async ({ page }) => {
+test('score controls keep the same visual and keyboard order at every screen size', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/swipe?pad=swipe')
   await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
@@ -66,32 +66,47 @@ test('score controls prioritize the next round on mobile and retain desktop orde
   const back = page.getByRole('button', { name: 'Back to Setup' })
   const pause = page.getByRole('button', { name: 'Pause Game' })
   const cancel = page.getByRole('button', { name: 'Cancel Game' })
-  const mobileNext = await next.boundingBox()
-  const mobilePause = await back.boundingBox()
-  const mobileCancel = await cancel.boundingBox()
-  expect(mobileNext!.y).toBeCloseTo(mobilePause!.y)
-  expect(mobilePause!.y).toBeCloseTo(mobileCancel!.y)
-  expect(mobileNext!.x + mobileNext!.width).toBeLessThan(mobilePause!.x)
-  expect(mobilePause!.x + mobilePause!.width).toBeLessThan(mobileCancel!.x)
-  await expect(page.locator('.score-footer-actions > button')).toHaveText([
-    /Next Round/, 'Back to Setup', 'Cancel Game'
-  ])
+  const viewports = [
+    { width: 320, height: 568 }, { width: 390, height: 844 },
+    { width: 844, height: 390 }, { width: 768, height: 1000 },
+    { width: 1280, height: 900 },
+  ]
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport)
+    await expect(page.locator('.score-footer-actions > button')).toHaveText([
+      'Cancel Game', 'Back to Setup', /Next Round/
+    ])
+    const cancelBounds = (await cancel.boundingBox())!
+    const backBounds = (await back.boundingBox())!
+    const nextBounds = (await next.boundingBox())!
+    expect(cancelBounds.y).toBeCloseTo(backBounds.y)
+    expect(backBounds.y).toBeCloseTo(nextBounds.y)
+    expect(cancelBounds.x + cancelBounds.width).toBeLessThan(backBounds.x)
+    expect(backBounds.x + backBounds.width).toBeLessThan(nextBounds.x)
+    await cancel.focus()
+    await page.keyboard.press('Tab')
+    await expect(back).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(next).toBeFocused()
+  }
 
   await page.locator('tbody tr').nth(0).locator('input[type="number"]').nth(0).fill('-10')
   await page.locator('tbody tr').nth(1).locator('input[type="number"]').nth(0).fill('5')
   await next.click()
   const end = page.getByRole('button', { name: 'End Game' })
-  expect((await pause.boundingBox())!.y).toBeCloseTo((await end.boundingBox())!.y)
-  expect((await pause.boundingBox())!.x).toBeLessThan((await end.boundingBox())!.x)
-
-  await page.setViewportSize({ width: 1280, height: 900 })
-  const desktopNext = await next.boundingBox()
-  const desktopPause = await pause.boundingBox()
-  const desktopEnd = await end.boundingBox()
-  expect(desktopEnd!.y + desktopEnd!.height / 2).toBeCloseTo(desktopPause!.y + desktopPause!.height / 2)
-  expect(desktopPause!.y + desktopPause!.height / 2).toBeCloseTo(desktopNext!.y + desktopNext!.height / 2)
-  expect(desktopEnd!.x + desktopEnd!.width).toBeLessThan(desktopPause!.x)
-  expect(desktopPause!.x + desktopPause!.width).toBeLessThan(desktopNext!.x)
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport)
+    await expect(page.locator('.score-footer-actions > button')).toHaveText([
+      'End Game', 'Pause Game', /Next Round/
+    ])
+    const endBounds = (await end.boundingBox())!
+    const pauseBounds = (await pause.boundingBox())!
+    const nextBounds = (await next.boundingBox())!
+    expect(endBounds.y).toBeCloseTo(pauseBounds.y)
+    expect(pauseBounds.y).toBeCloseTo(nextBounds.y)
+    expect(endBounds.x + endBounds.width).toBeLessThan(pauseBounds.x)
+    expect(pauseBounds.x + pauseBounds.width).toBeLessThan(nextBounds.x)
+  }
 })
 
 test('rows scroll beneath frozen headings while actions and validation stay visible', async ({ page }) => {
@@ -188,14 +203,20 @@ test('wide scorepads fit all Swipe rounds with readable text and a bounded maxim
   await page.getByPlaceholder('Player Name').nth(0).fill('Alex')
   await page.getByPlaceholder('Player Name').nth(1).fill('Sam')
   await page.getByRole('button', { name: /START SCORING/ }).click()
+  await page.getByRole('button', { name: 'Next Round' }).click()
+  await expect(page.getByRole('alert')).toContainText('All scores must be entered')
 
   for (const placement of ['Right of Players', 'At End']) {
     await page.setViewportSize({ width: 1280, height: 1000 })
     await page.getByRole('button', { name: 'Game Settings' }).click()
     await page.getByLabel(placement, { exact: true }).check()
     await page.getByRole('button', { name: 'DONE' }).click()
-    for (const width of [767, 768, 1023, 1024, 1279, 1280, 1440, 2560]) {
-      await page.setViewportSize({ width, height: 1000 })
+    for (const viewport of [
+      ...[767, 768, 1023, 1024, 1279, 1280, 1440, 2560].map(width => ({ width, height: 1000 })),
+      { width: 768, height: 390 }, { width: 844, height: 390 },
+    ]) {
+      const { width, height } = viewport
+      await page.setViewportSize(viewport)
       const sizing = await page.locator('.score-scroller').evaluate(element => {
         const input = element.querySelector('input')!
         const name = element.querySelector('.player-name-full')!
@@ -203,18 +224,177 @@ test('wide scorepads fit all Swipe rounds with readable text and a bounded maxim
         return {
           clientWidth: element.clientWidth, scrollWidth: element.scrollWidth,
           inputSize: getComputedStyle(input).fontSize, nameSize: getComputedStyle(name).fontSize,
+          playerHeadingSize: getComputedStyle(element.querySelector('thead .score-player-column')!).fontSize,
+          roundHeadingSizes: [...element.querySelectorAll('thead .score-round-column')].map(header => getComputedStyle(header).fontSize),
+          totalsHeadingSize: getComputedStyle(element.querySelector('.totals-sort-button')!).fontSize,
+          playerWidth: element.querySelector('thead .score-player-column')!.getBoundingClientRect().width,
+          totalsWidth: element.querySelector('.totals-sort-button')!.closest('th')!.getBoundingClientRect().width,
           mainWidth: main.width, mainLeft: main.left,
         }
       })
-      expect(sizing.inputSize).toBe(width >= 1280 ? '16px' : '14px')
-      expect(sizing.nameSize).toBe(width >= 1280 ? '16px' : '14px')
+      expect(sizing.inputSize).toBe(width >= 768 ? '16px' : '14px')
+      expect(sizing.nameSize).toBe(width >= 768 ? '16px' : '14px')
+      expect(sizing.playerHeadingSize).toBe(width >= 768 ? '14px' : '10px')
+      expect(sizing.roundHeadingSizes).toEqual(Array(12).fill(width >= 768 ? '14px' : '12px'))
+      expect(sizing.totalsHeadingSize).toBe(width >= 768 ? '14px' : '9px')
       if (width >= 1280) expect(sizing.scrollWidth).toBeLessThanOrEqual(sizing.clientWidth)
       expect(sizing.mainWidth).toBe(Math.min(width, 1600))
       expect(sizing.mainLeft).toBeCloseTo((width - sizing.mainWidth) / 2)
+      if (width >= 768) {
+        expect(sizing.playerWidth).toBeCloseTo(height <= 520 && width < 1280 ? 128 * 0.75 : 192 * 0.75, 0)
+        expect(sizing.totalsWidth).toBeCloseTo(96 * 1.1, 0)
+        const textSizes = await page.evaluate(() =>
+          [...document.querySelectorAll('.score-board-main *, .score-quickfill *')]
+            .filter(element => element.getClientRects().length > 0
+              && [...element.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()))
+            .map(element => ({
+              text: element.textContent?.trim(),
+              size: getComputedStyle(element).fontSize,
+              expected: element.closest('.score-quickfill-rule, .quick-fill-name, .score-round-counter, .score-footer button')
+                ? '12px'
+                : element.closest('thead, .score-add-player') ? '14px' : '16px',
+            })))
+        for (const text of textSizes) expect(text.size, JSON.stringify({ viewport, text })).toBe(text.expected)
+        const actions = page.locator('.score-footer-actions > button')
+        for (const action of await actions.all()) await expect(action).toBeInViewport()
+        const footer = (await page.locator('.score-footer').boundingBox())!
+        expect(footer.y + footer.height).toBeLessThanOrEqual(height)
+        const quickFillFits = await page.locator('.score-quickfill').evaluate(element => {
+          const region = element.getBoundingClientRect()
+          return [...element.querySelectorAll('button')].every(button => {
+            const bounds = button.getBoundingClientRect()
+            return bounds.top >= region.top && bounds.bottom <= region.bottom
+          })
+        })
+        expect(quickFillFits).toBe(true)
+        await expect(page.locator('header h1')).toHaveCSS('font-size', '20px')
+      }
     }
     await page.setViewportSize({ width: 1280, height: 400 })
     await expect(page.locator('tbody input').first()).toHaveCSS('font-size', '16px')
   }
+})
+
+for (const hasTouch of [false, true]) {
+  test.describe(hasTouch ? 'Touch-oriented scoring text' : 'Mouse-oriented scoring text', () => {
+    test.use({ hasTouch })
+
+    test('scoring text grows only on eligible touch screens, without leaking into other screens', async ({ page }) => {
+      await page.goto('/swipe?pad=swipe')
+      await expect(page.locator('header h1')).toHaveCSS('font-size', hasTouch ? '26px' : '24px')
+      await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+      await page.getByPlaceholder('Player Name').nth(0).fill('Alexandria Montgomery')
+      await page.getByPlaceholder('Player Name').nth(1).fill('Sam')
+      await page.getByRole('button', { name: /START SCORING/ }).click()
+      await page.getByRole('button', { name: 'Next Round' }).click()
+
+      for (const placement of ['Right of Players', 'At End']) {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        await page.getByRole('button', { name: 'Game Settings' }).click()
+        await expect(page.getByText('Show Scoring Tips', { exact: true })).toHaveCSS('font-size', hasTouch ? '16px' : '14px')
+        await page.getByLabel(placement, { exact: true }).check()
+        await page.getByRole('button', { name: 'DONE' }).click()
+        for (const viewport of [
+          ...[767, 768, 1024, 1280, 1600].map(width => ({ width, height: 900 })),
+          { width: 844, height: 390 },
+        ]) {
+          await page.setViewportSize(viewport)
+          const wide = viewport.width >= 768
+          const enlarged = hasTouch && wide
+          const fonts: Array<[string, number]> = [
+            ['header h1', enlarged ? 22 : 20],
+            ['header p', enlarged ? 12 : 10],
+            ['header a', enlarged ? 16 : 14],
+            ['header button[aria-pressed]', enlarged ? 26 : 24],
+            ['header button[aria-label="Game Settings"]', enlarged ? 18 : 16],
+            ['tbody .player-name-full', enlarged ? 20 : wide ? 16 : 14],
+            ['tbody input', enlarged ? 20 : wide ? 16 : 14],
+            ['tbody .sticky-total-left, tbody .sticky-total-right', enlarged ? 20 : wide ? 16 : 18],
+            ['thead .score-player-column', enlarged ? 16 : wide ? 14 : 10],
+            ['thead .score-round-column', enlarged ? 16 : wide ? 14 : 12],
+            ['.totals-sort-button', enlarged ? 16 : wide ? 14 : 9],
+            ['.quick-fill-name', enlarged ? 16 : 12],
+            ['.score-quickfill-rule', enlarged ? 14 : wide ? 12 : 16],
+            ['.score-quickfill-rule button span', enlarged ? 14 : wide ? 12 : 9],
+            ['.score-round-counter span', enlarged ? 14 : 12],
+            ['.score-footer-actions button', enlarged ? 14 : 12],
+            ['.score-add-player button', enlarged ? 16 : wide ? 14 : 10],
+            ['[data-starter-indicator]', enlarged ? 18 : wide ? 16 : 9],
+            ['.score-errors div', enlarged ? 18 : wide ? 16 : 12],
+          ]
+          await expect.poll(() => page.evaluate(selectors => selectors.map(selector =>
+            getComputedStyle(document.querySelector(selector)!).fontSize), fonts.map(([selector]) => selector)),
+          { message: JSON.stringify({ hasTouch, viewport, placement, fonts }) })
+            .toEqual(fonts.map(([, size]) => `${size}px`))
+          if (enlarged) {
+            const numericTextFits = await page.locator('tbody input').first().evaluate(element => {
+              const style = getComputedStyle(element)
+              const context = document.createElement('canvas').getContext('2d')!
+              context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+              const available = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+              return ['0', '-10', '1000', '-1000'].every(value => context.measureText(value).width <= available)
+            })
+            expect(numericTextFits).toBe(true)
+          }
+          if (viewport.width >= 1024) {
+            await expect(page.locator('.quick-fill-name-full').first()).toHaveCSS('white-space', 'nowrap')
+          }
+          for (const button of await page.locator('.score-footer-actions > button').all()) {
+            await expect(button).toBeInViewport()
+            expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+          }
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+          if (viewport.width >= 1280) {
+            expect(await page.locator('.score-scroller').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+          }
+        }
+      }
+
+      await page.setViewportSize({ width: 1280, height: 900 })
+      if (hasTouch) {
+        await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+        await expect(page.locator('tbody input').first()).toHaveCSS('font-size', '40px')
+        await expect(page.locator('header h1')).toHaveCSS('font-size', '44px')
+        const scroller = page.locator('.score-scroller')
+        await scroller.evaluate(element => { element.scrollLeft = element.scrollWidth })
+        expect(await scroller.evaluate(element => element.scrollLeft)).toBeGreaterThan(0)
+        await page.getByRole('button', { name: 'Next Round' }).scrollIntoViewIfNeeded()
+        await expect(page.getByRole('button', { name: 'Next Round' })).toBeInViewport()
+        await page.evaluate(() => { document.documentElement.style.fontSize = '' })
+      }
+      const inputs = page.locator('tbody tr input[data-round="1"]')
+      await inputs.nth(0).fill('-1000')
+      await expect(inputs.nth(0)).toHaveValue('-1000')
+      await inputs.nth(0).fill('-10')
+      await inputs.nth(1).fill('5')
+      await page.getByRole('button', { name: 'Next Round' }).click()
+      await expect(page.locator('tbody input[data-round="2"]').first()).toBeFocused()
+      await page.getByRole('button', { name: 'Pause Game' }).click()
+      await expect(page.locator('header h1')).toHaveCSS('font-size', hasTouch ? '26px' : '24px')
+    })
+  })
+}
+
+test.describe('Touch-oriented team scoring', () => {
+  test.use({ hasTouch: true, viewport: { width: 1280, height: 900 } })
+
+  test('shared-team names and scores receive the larger increase', async ({ page }) => {
+    await page.goto('/ace?pad=adaptive')
+    await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+    await page.getByRole('button', { name: 'TEAM SCORING' }).click()
+    await page.getByRole('button', { name: 'SINGLE TEAM INPUT' }).click()
+    await page.getByPlaceholder('Player Name').nth(0).fill('Alex')
+    await page.getByPlaceholder('Player Name').nth(2).fill('Sam')
+    await page.getByRole('button', { name: /START SCORING/ }).click()
+    for (const name of await page.locator('tbody .player-name-full').all()) {
+      await expect(name).toHaveCSS('font-size', '20px')
+    }
+    await expect(page.locator('tbody input').first()).toHaveCSS('font-size', '20px')
+    await page.locator('tbody tr').nth(0).locator('input').first().fill('7')
+    await page.locator('tbody tr').nth(1).locator('input').first().fill('3')
+    await page.getByRole('button', { name: 'Next Round' }).click()
+    await expect(page.locator('.score-round-counter')).toContainText('Round 2')
+  })
 })
 
 test('extra ACE rounds and enlarged text scroll without shrinking or losing actions', async ({ page }) => {
@@ -326,7 +506,11 @@ test('Totals sorting is keyboard accessible and restores seating before focusing
   await page.getByRole('button', { name: 'Game Settings' }).click()
   await page.getByLabel('Right of Players').check()
   await page.getByRole('button', { name: 'DONE' }).click()
-  for (const viewport of [{ width: 390, height: 844 }, { width: 700, height: 390 }, { width: 1280, height: 900 }]) {
+  for (const viewport of [
+    { width: 390, height: 844 }, { width: 700, height: 390 },
+    { width: 768, height: 390 }, { width: 844, height: 390 },
+    { width: 1280, height: 900 },
+  ]) {
     await page.setViewportSize(viewport)
     await sortButton.focus()
     await sortButton.press('Space')
@@ -471,6 +655,65 @@ test('player updates preserve scores, support first position, and confirm deleti
   await expect(rows.nth(1).locator('input').nth(0)).toHaveValue('-10')
 })
 
+test('quick-fill names stay on one line with individually sized buttons from tablet width', async ({ page }) => {
+  await page.goto('/swipe?pad=swipe')
+  await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+  const fullName = 'Alexandria Montgomery'
+  const unbrokenName = 'LongPlayerName'.repeat(15)
+  await page.getByPlaceholder('Player Name').nth(0).fill(fullName)
+  await page.getByPlaceholder('Player Name').nth(1).fill(unbrokenName)
+  await page.getByRole('button', { name: '+ Add Player' }).click()
+  await page.getByPlaceholder('Player Name').nth(2).fill('Sam')
+  await page.getByRole('button', { name: /START SCORING/ }).click()
+
+  const buttons = page.locator('.quick-fill-player-button')
+  for (const width of [767, 768, 1023, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 1000 })
+    for (const [index, name] of [fullName, unbrokenName, 'Sam'].entries()) {
+      const button = buttons.nth(index)
+      const full = button.locator('.quick-fill-name-full')
+      const compact = button.locator('.quick-fill-name-compact')
+      await expect(button.locator('.quick-fill-name:visible')).toHaveCSS('font-size', '12px')
+      if (width >= 1024) {
+        await expect(full).toBeVisible()
+        await expect(full).toHaveText(name)
+        await expect(compact).toBeHidden()
+        expect(await full.evaluate(element => element.scrollWidth <= element.clientWidth
+          && element.scrollHeight <= element.clientHeight)).toBe(true)
+        expect(await full.evaluate(element => element.clientHeight <= parseFloat(getComputedStyle(element).lineHeight))).toBe(true)
+        if (name === 'Sam') {
+          expect((await button.boundingBox())!.width).toBe(100)
+        } else {
+          expect((await button.boundingBox())!.width).toBeGreaterThan(100)
+        }
+      } else {
+        await expect(full).toBeHidden()
+        await expect(compact).toBeVisible()
+        expect((await button.boundingBox())!.width).toBe(100)
+      }
+    }
+    expect(await page.locator('.score-quickfill').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+    if (width >= 1024) {
+      const strip = page.locator('.score-quickfill div.flex-wrap')
+      expect(await strip.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
+      expect(await buttons.nth(1).evaluate(element => {
+        const label = element.querySelector('.quick-fill-name-full')!
+        return label.getBoundingClientRect().right <= element.getBoundingClientRect().right
+      })).toBe(true)
+      await strip.evaluate(element => { element.scrollLeft = element.scrollWidth })
+      const stripBounds = (await strip.boundingBox())!
+      const nameBounds = (await buttons.nth(1).locator('.quick-fill-name-full').boundingBox())!
+      expect(nameBounds.x + nameBounds.width).toBeGreaterThan(stripBounds.x)
+      expect(nameBounds.x + nameBounds.width).toBeLessThanOrEqual(stripBounds.x + stripBounds.width)
+      await buttons.first().focus()
+      await buttons.last().focus()
+      await expect(buttons.last()).toBeInViewport()
+    }
+  }
+  await buttons.first().click()
+  await expect(page.locator('tbody tr').first().locator('input').first()).toHaveValue('-10')
+})
+
 test('full player names appear on hover and focus only when truncated', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/swipe?pad=swipe')
@@ -494,8 +737,9 @@ test('full player names appear on hover and focus only when truncated', async ({
 
   const quickFill = page.getByRole('button', { name: 'Choose Alexandria Montgomery as winner' })
   await quickFill.hover()
-  await expect(tooltip).toBeVisible()
-  await expect(tooltip).toHaveText('Alexandria Montgomery')
+  await expect(quickFill.locator('.quick-fill-name-full')).toBeVisible()
+  await expect(quickFill.locator('.quick-fill-name-full')).toHaveText('Alexandria Montgomery')
+  await expect(tooltip).toHaveCount(0)
   await page.mouse.move(0, 0)
   await expect(tooltip).toHaveCount(0)
 
@@ -522,6 +766,10 @@ test('full player names appear on hover and focus only when truncated', async ({
   await james.hover()
   await expect(tooltip).toHaveCount(0)
   await page.setViewportSize({ width: 390, height: 844 })
+  await quickFill.hover()
+  await expect(tooltip).toHaveText('Alexandria Montgomery')
+  await page.mouse.move(0, 0)
+  await expect(tooltip).toHaveCount(0)
   const compact = james.locator('.player-name-compact')
   await expect(compact).toHaveText('Jame...')
   expect(await compact.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
@@ -687,6 +935,17 @@ test('quick-fill player buttons wrap on mobile and fit on desktop', async ({ pag
   expect(desktopLayout.buttonContainerWidth).toBeGreaterThanOrEqual(8 * 100 + 7 * 8)
   expect(desktopLayout.scrollWidth).toBeLessThanOrEqual(desktopLayout.clientWidth)
   expect(desktopLayout.barWidth).toBeGreaterThan(0)
+
+  await page.setViewportSize({ width: 844, height: 390 })
+  await quickFillButtons.last().focus()
+  await expect(quickFillButtons.last()).toBeInViewport()
+  expect(await quickFillBar.locator('div.flex-wrap').evaluate(element => element.scrollLeft)).toBeGreaterThan(0)
+  const barBounds = (await quickFillBar.boundingBox())!
+  const lastButtonBounds = (await quickFillButtons.last().boundingBox())!
+  expect(lastButtonBounds.y).toBeGreaterThanOrEqual(barBounds.y)
+  expect(lastButtonBounds.y + lastButtonBounds.height).toBeLessThanOrEqual(barBounds.y + barBounds.height)
+  await quickFillButtons.last().click()
+  await expect(page.locator('tbody tr').last().locator('input').first()).toHaveValue('-10')
 })
 
 test('advancing rounds scrolls the active score column into view on mobile', async ({ page }) => {

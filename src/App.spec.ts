@@ -4,6 +4,7 @@ import { nextTick } from 'vue'
 import App from './App.vue'
 import { createPinia } from 'pinia'
 import { useReleaseNotesStore } from '@/stores/releaseNotes'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 const notes = vi.hoisted(() => [
   { version: '1.2.0', date: '2026-01-01', draft: false, changes: [] },
@@ -11,7 +12,10 @@ const notes = vi.hoisted(() => [
 vi.mock('@/constants/version', () => ({ appVersion: '1.2.0' }))
 vi.mock('@/content/releaseNotes', () => ({ releaseNotes: notes }))
 
-const mountApp = () => mount(App, { global: { plugins: [createPinia()], stubs: { RouterView: true } } })
+const mountApp = () => {
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }] })
+  return mount(App, { global: { plugins: [createPinia(), router], stubs: { RouterView: true } } })
+}
 
 describe('release announcement', () => {
   beforeEach(() => {

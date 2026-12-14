@@ -25,7 +25,7 @@ const router = createRouter({
       path: '/swipe',
       redirect: to => ({
         name: 'ace-game',
-        query: { pad: to.query.pad || to.query.mode || 'swipe' }
+        query: { pad: to.query.pad || to.query.mode || 'swipe', debug: to.query.debug }
       })
     },
     {
@@ -34,6 +34,12 @@ const router = createRouter({
       component: NotFoundView
     }
   ]
+})
+
+router.beforeEach((to, from) => {
+  if (from.query.debug === 'typography' && to.path !== from.path && to.query.debug === undefined) {
+    return { path: to.path, query: { ...to.query, debug: 'typography' }, hash: to.hash }
+  }
 })
 
 export default router
