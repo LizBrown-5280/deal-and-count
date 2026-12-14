@@ -701,10 +701,10 @@ const handleSubmit = () => {
           <div class="flex justify-between items-center px-0.5">
             <span class="text-app-label font-black text-slate-400 uppercase tracking-wider">Seating Order (Clockwise)</span>
           </div>
-          <div v-for="(_, index) in flatPlayers" :key="index" class="flex items-center space-x-2">
-            <span class="text-app-label font-mono text-slate-500 font-bold w-16 shrink-0 whitespace-nowrap pl-1">Player {{ index + 1 }}</span>
-            <input v-model="flatPlayers[index]" :ref="element => setFlatPlayerInputRef(element, index)" type="text" enterkeyhint="next" placeholder="Player Name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeFlatPlayer(index)" @keydown="handleFlatPlayerKeydown($event, index)" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-app-control font-bold text-white focus:outline-none placeholder-slate-600" />
-            <button type="button" @keydown="handleFlatPlayerRemoveKeydown($event, index)" @click="removeFlatPlayer(index)" class="text-slate-500 hover:text-rose-400 text-xs px-1">✕</button>
+          <div v-for="(_, index) in flatPlayers" :key="index" class="flex flex-wrap items-center gap-2">
+            <span class="text-app-label font-mono text-slate-500 font-bold min-w-[10ch] shrink-0 whitespace-nowrap pl-1">Player {{ index + 1 }}</span>
+            <input v-model="flatPlayers[index]" :ref="element => setFlatPlayerInputRef(element, index)" type="text" enterkeyhint="next" placeholder="Player Name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" @blur="capitalizeFlatPlayer(index)" @keydown="handleFlatPlayerKeydown($event, index)" class="min-w-0 flex-[1_1_6rem] bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-app-control font-bold text-white focus:outline-none placeholder-slate-600" />
+            <button type="button" @keydown="handleFlatPlayerRemoveKeydown($event, index)" @click="removeFlatPlayer(index)" class="shrink-0 text-slate-500 hover:text-rose-400 text-xs px-1">✕</button>
           </div>
           <button v-if="canAddNamedPlayers" type="button" @click="addFlatPlayerAndFocus" class="text-app-control text-blue-400 font-extrabold hover:text-blue-300 uppercase tracking-wide cursor-pointer">+ Add Player</button>
         </div>

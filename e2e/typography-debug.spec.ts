@@ -1,5 +1,50 @@
 import { expect, test } from '@playwright/test'
 
+for (const { name, width, touch } of [
+  { name: 'small phone', width: 320, touch: true },
+  { name: 'phone', width: 390, touch: true },
+  { name: 'Touch+', width: 1024, touch: true },
+  { name: 'desktop', width: 1280, touch: false },
+]) {
+  test.describe(`${name} player setup`, () => {
+    test.use({ hasTouch: touch, viewport: { width, height: 900 } })
+
+    test('keeps player labels clear of name inputs', async ({ page }) => {
+      for (const mode of ['swipe', 'adaptive']) {
+        await page.goto(`/ace?pad=${mode}`)
+        await page.getByRole('button', { name: 'START NEW SCORING PAGE' }).click()
+        if (mode === 'adaptive') {
+          for (let index = 0; index < 8; index++) {
+            await page.getByRole('button', { name: '+ Add Player', exact: true }).click()
+          }
+        }
+
+        const inputs = page.getByPlaceholder('Player Name')
+        for (const index of mode === 'adaptive' ? [0, 1, 9] : [0, 1]) {
+          const input = inputs.nth(index)
+          const label = input.locator('..').locator('span').first()
+          const labelBounds = await label.evaluate(element => {
+            const range = document.createRange()
+            range.selectNodeContents(element)
+            const text = range.getBoundingClientRect()
+            const box = element.getBoundingClientRect()
+            return { textRight: text.right, boxRight: box.right }
+          })
+          const inputBounds = (await input.boundingBox())!
+          expect(labelBounds.textRight).toBeLessThanOrEqual(labelBounds.boxRight)
+          expect(inputBounds.x - labelBounds.textRight).toBeGreaterThanOrEqual(8)
+          expect(inputBounds.width).toBeGreaterThanOrEqual(80)
+          await expect(input).toHaveCSS('font-size', touch && width >= 768 ? '18px' : '16px')
+          await expect(label).toHaveCSS('font-size', touch && width >= 768 ? '16px' : '14px')
+        }
+        await inputs.last().fill('Alexandra')
+        await expect(inputs.last()).toHaveValue('Alexandra')
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      }
+    })
+  })
+}
+
 test('semantic typography sizes apply to Phone and Desktop', async ({ page }) => {
   for (const [viewport, expected] of [
     [{ width: 390, height: 844 }, ['24px', '16px', '14px', '12px']],
